@@ -50,7 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** "Use your own photo" in the web app. */
 @WebMvcTest(WebPhotoController.class)
-@Import({SecurityConfig.class, GenerationLimiter.class, ApiKeyStore.class, PromptQuota.class})
+@Import({SecurityConfig.class, GenerationLimiter.class, ApiKeyStore.class, PromptQuota.class, MemeSetRequests.class})
 @EnableConfigurationProperties({MemeProperties.class, WebProperties.class, SecurityProperties.class,
         AccountProperties.class, ApiProperties.class})
 @TestPropertySource(properties = {"meme.web.open-dev-apis=false",

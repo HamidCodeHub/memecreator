@@ -41,7 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** open-dev-apis=false (the default now): who may call what, with API keys and with sign-in. */
 @WebMvcTest(controllers = {WebAppController.class, TemplateHarvestController.class, ApiKeyAdminController.class})
-@Import({SecurityConfig.class, GenerationLimiter.class, ApiKeyStore.class, PromptQuota.class})
+@Import({SecurityConfig.class, GenerationLimiter.class, ApiKeyStore.class, PromptQuota.class, MemeSetRequests.class})
 @EnableConfigurationProperties({MemeProperties.class, WebProperties.class, SecurityProperties.class,
         AccountProperties.class, HarvestProperties.class, ApiProperties.class})
 class ApiKeySecurityTest {

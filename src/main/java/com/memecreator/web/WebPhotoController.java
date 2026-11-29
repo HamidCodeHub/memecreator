@@ -19,6 +19,7 @@ import org.springframework.security.authentication.InsufficientAuthenticationExc
 import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -50,10 +51,12 @@ public class WebPhotoController {
     private final AccountService accounts;
     private final WebProperties props;
     private final PromptQuota quota;
+    private final MemeSetRequests requests;
 
     public WebPhotoController(PhotoMemeService photoMemes, GenerationLimiter limiter, AccountService accounts,
-                              WebProperties props, PromptQuota quota) {
+                              WebProperties props, PromptQuota quota, MemeSetRequests requests) {
         this.quota = quota;
+        this.requests = requests;
         this.photoMemes = photoMemes;
         this.limiter = limiter;
         this.accounts = accounts;
@@ -61,14 +64,16 @@ public class WebPhotoController {
     }
 
     @Operation(summary = "Make memes from my photo", description = "multipart/form-data: image (JPEG, PNG, GIF, BMP; "
-            + "up to 10 MB), optional topic and language. Same answer as POST /api/web/memes.")
+            + "up to 10 MB), optional topic and language. Same answer as POST /api/web/memes, and the same optional "
+            + MemeSetRequests.HEADER + " header.")
     @PostMapping(value = "/photo-memes", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public WebAppController.WebMemeSet create(
             @RequestPart("image") MultipartFile image,
             @RequestParam(required = false) @Size(max = 300) String topic,
             @RequestParam(required = false)
             @Pattern(regexp = MemeController.LANGUAGE_REGEX, message = MemeController.LANGUAGE_MESSAGE) String language,
-            Authentication auth) {
+            Authentication auth,
+            @RequestHeader(value = MemeSetRequests.HEADER, required = false) String requestId) {
         if (auth == null || !(auth.getPrincipal() instanceof AccountPrincipal principal)) {
             throw new InsufficientAuthenticationException("not signed in");
         }
@@ -79,6 +84,12 @@ public class WebPhotoController {
         if (image.getContentType() != null && !IMAGE_TYPES.contains(image.getContentType().toLowerCase())) {
             throw new IllegalArgumentException("That file isn't a photo. Upload a JPEG or PNG image.");
         }
+        // The same request id again (the phone lost the answer): the same set, not a new prompt
+        return requests.run(account.getId(), requestId, () -> make(image, topic, language, account));
+    }
+
+    private WebAppController.WebMemeSet make(MultipartFile image, String topic, String language,
+                                             UserAccount account) {
         String userId = "account:" + account.getId();
         PromptQuota.Usage usage = quota.acquire(account.getId(), account.getPlan()); // 429 DAILY_LIMIT
         PhotoMemeBatch batch;

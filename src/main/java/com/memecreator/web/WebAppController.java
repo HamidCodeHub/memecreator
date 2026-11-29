@@ -31,11 +31,14 @@ import org.springframework.security.oauth2.client.registration.InMemoryClientReg
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -50,6 +53,8 @@ public class WebAppController {
     /** Placeholder client id in application.yml; such providers are shown as "not set up yet". */
     static final String NOT_CONFIGURED = "not-configured";
     private static final Map<String, String> LABELS = Map.of("google", "Google", "facebook", "Facebook");
+    /** How long GET /memes/requests/{id} waits for a set that is still being made */
+    static final Duration LOOKUP_WAIT = Duration.ofSeconds(20);
 
     private final MemeService memes;
     private final GenerationLimiter limiter;
@@ -57,11 +62,13 @@ public class WebAppController {
     private final ObjectProvider<InMemoryClientRegistrationRepository> registrations;
     private final AccountService accounts;
     private final PromptQuota quota;
+    private final MemeSetRequests requests;
 
     public WebAppController(MemeService memes, GenerationLimiter limiter, WebProperties props,
                             ObjectProvider<InMemoryClientRegistrationRepository> registrations,
-                            AccountService accounts, PromptQuota quota) {
+                            AccountService accounts, PromptQuota quota, MemeSetRequests requests) {
         this.quota = quota;
+        this.requests = requests;
         this.memes = memes;
         this.limiter = limiter;
         this.props = props;
@@ -163,15 +170,38 @@ public class WebAppController {
 
     @Operation(summary = "Make a set of memes", description = "meme.web.memes-per-set memes (6) about the topic; "
             + "the AI picks the templates. Each set is one prompt: meme.web.free-prompts-per-day per day on the "
-            + "FREE plan (429 DAILY_LIMIT after that), and at most meme.web.max-sets-per-hour per hour.")
+            + "FREE plan (429 DAILY_LIMIT after that), and at most meme.web.max-sets-per-hour per hour. Optional "
+            + MemeSetRequests.HEADER + " header: the browser's id for this request; sending the same id again "
+            + "returns the same set instead of making (and counting) a new one.")
     @PostMapping("/memes")
-    public WebMemeSet create(@Valid @RequestBody WebMemeRequest request, Authentication auth) {
+    public WebMemeSet create(@Valid @RequestBody WebMemeRequest request, Authentication auth,
+                             @RequestHeader(value = MemeSetRequests.HEADER, required = false) String requestId) {
         WebUser user = currentUser(auth);
         if (!user.termsAccepted()) {
             throw new AccountService.TermsNotAcceptedException();
         }
         String userId = user.id();
         long accountId = accountId(user);
+        return requests.run(accountId, requestId, () -> make(request, userId, accountId));
+    }
+
+    @Operation(summary = "A set I already asked for", description = "The set made by POST /memes or /photo-memes "
+            + "with this " + MemeSetRequests.HEADER + " id, for a page that lost the answer (a phone that switched "
+            + "apps, a reloaded tab). Never makes or counts a set. Waits up to 20 s while it's still being made, "
+            + "then 202 {status: RUNNING}; 404 when the request never arrived, failed (not counted) or is too old.")
+    @GetMapping("/memes/requests/{requestId}")
+    public ResponseEntity<?> requested(@PathVariable String requestId, Authentication auth) {
+        long accountId = accountId(currentUser(auth));
+        MemeSetRequests.Lookup found = requests.find(accountId, requestId, LOOKUP_WAIT);
+        return switch (found.status()) {
+            case DONE -> ResponseEntity.ok(found.set());
+            case RUNNING -> ResponseEntity.accepted().body(Map.of("status", "RUNNING"));
+            case UNKNOWN -> ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "No such request."));
+        };
+    }
+
+    private WebMemeSet make(WebMemeRequest request, String userId, long accountId) {
         PromptQuota.Usage usage = quota.acquire(accountId, planOf(accountId)); // 429 DAILY_LIMIT when used up
         MemeBatch batch;
         try {

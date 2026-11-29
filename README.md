@@ -354,6 +354,7 @@ and the provider redirects back to port 5173. Open the app at `http://localhost:
 | `GET /api/web/providers` | public: sign-in options and whether each has credentials |
 | `GET /api/web/me` | the signed-in user (401 when signed out) |
 | `POST /api/web/memes` `{"topic": "...", "language": "Italian", "template": "01"}` | 6 memes (AI picks templates, or all on the optional `template`); one prompt of the daily allowance (429 `DAILY_LIMIT` when used up), 429 after `meme.web.max-sets-per-hour`; 403 `TERMS_NOT_ACCEPTED` until the current terms are accepted; 503 `AI_UNAVAILABLE` when the AI gateway fails |
+| `GET /api/web/memes/requests/{id}` | The set a `POST /api/web/memes` or `/photo-memes` made when it carried the `X-Meme-Request: {id}` header, for a page that lost the answer (a phone that switched apps, a reloaded tab). Never makes or counts a set. Waits up to 20 s while it's still being made, then 202 `{"status": "RUNNING"}`; 404 when the request never arrived, failed (not counted) or is over 30 minutes old. Sending the same POST again with the same id also returns that set instead of a new one |
 | `GET /api/web/plan` | the plan (FREE/PREMIUM), today's prompts used and left, when they reset, and `upgradeAvailable: false` while Premium can't be bought |
 | `GET /api/web/legal` | public: current terms version and the URLs of the legal pages |
 | `POST /api/web/terms/accept` `{"version": "2026-11-22"}` | records that the user accepted this version (409 if it is no longer current) |

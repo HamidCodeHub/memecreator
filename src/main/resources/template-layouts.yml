@@ -306,6 +306,12 @@ layouts:
       - [0.159, 0.382, 0.161, 0.151, 0.221, 0.438, 0.283, 0.427, 0.271, 0.459, 0.237, 0.486, 0.296, 0.476, drowning-kid]
       - [0.786, 0.252, 0.071, 0.080, 0.804, 0.274, 0.810, 0.275, 0.795, 0.287, 0.804, 0.305, 0.808, 0.307, mother]
 
+  "Neptune vs SpongeBob (quantity vs quality)":
+    usage: 'Quantity vs quality: Neptune''s mountain of mediocre patties (top) vs SpongeBob''s one perfect patty (bottom, often "me").'
+    boxes:
+      - [0.45, 0.02, 0.53, 0.25, white, top, "the one churning out lots of mediocre stuff (quantity)"]
+      - [0.02, 0.53, 0.40, 0.30, white, top, "the one making a single perfect thing (quality), often 'me'"]
+
   "Panik Kalm Panik":
     boxes:
       - [0.03, 0.02, 0.44, 0.30, black, middle, "panik: the scary situation"]

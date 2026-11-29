@@ -48,7 +48,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Email + password sign-in through the real security setup (accounts mocked). */
 @WebMvcTest({AuthController.class, WebAppController.class})
-@Import({SecurityConfig.class, GenerationLimiter.class, ApiKeyStore.class, Throttle.class, PromptQuota.class})
+@Import({SecurityConfig.class, GenerationLimiter.class, ApiKeyStore.class, Throttle.class, PromptQuota.class, MemeSetRequests.class})
 @EnableConfigurationProperties({MemeProperties.class, WebProperties.class, SecurityProperties.class,
         AccountProperties.class, ApiProperties.class})
 @TestPropertySource(properties = "meme.security.api-keys-file=target/test-api-keys/auth-controller-test.json")

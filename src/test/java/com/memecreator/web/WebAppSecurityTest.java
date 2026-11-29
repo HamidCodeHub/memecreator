@@ -58,7 +58,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** The web app's API with open-dev-apis=true (the old development mode). */
 @WebMvcTest(WebAppController.class)
-@Import({SecurityConfig.class, GenerationLimiter.class, ApiKeyStore.class, PromptQuota.class})
+@Import({SecurityConfig.class, GenerationLimiter.class, ApiKeyStore.class, PromptQuota.class, MemeSetRequests.class})
 @EnableConfigurationProperties({MemeProperties.class, WebProperties.class, SecurityProperties.class,
         AccountProperties.class, ApiProperties.class})
 @TestPropertySource(properties = {"meme.web.max-sets-per-hour=1", "meme.web.open-dev-apis=true",
@@ -173,6 +173,39 @@ class WebAppSecurityTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("TERMS_NOT_ACCEPTED"));
         verify(memeService, never()).create(any(), any(), any(), any(), anyInt());
+    }
+
+    @Test
+    void theSameRequestIdGetsTheSameSetWithoutANewPrompt() throws Exception {
+        when(accountService.find(11L)).thenReturn(Optional.of(account(11, "phone@example.com", "Phone")));
+        when(accountService.find(12L)).thenReturn(Optional.of(account(12, "other@example.com", "Other")));
+        when(memeService.create(eq("lost answers"), isNull(), eq(Strategy.AI_PICK), isNull(), eq(6)))
+                .thenReturn(new MemeBatch("lost answers", "English", "E:/secret/lost",
+                        List.of(new GeneratedMeme("Drake Hotline Bling", List.of("a", "b"), "/generated/lost/01.jpg",
+                                "E:/secret/lost/01.jpg"))));
+        String body = "{\"topic\": \"lost answers\"}";
+        String id = "3f1c2a7e-0b9d-4c8e-9a11-5d2f6e7a8b90";
+
+        for (int i = 0; i < 2; i++) { // max-sets-per-hour is 1: a second real set would be 429
+            mvc.perform(post("/api/web/memes").with(signedIn(11, "USER")).with(sessionCookie()).with(csrf())
+                            .header(MemeSetRequests.HEADER, id)
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.memes[0].url").value("/generated/lost/01.jpg"));
+        }
+        verify(memeService).create(eq("lost answers"), isNull(), eq(Strategy.AI_PICK), isNull(), eq(6));
+        verify(accountService).recordMemeSet(11L, "E:/secret/lost", "lost answers", MemeSet.Source.WEB);
+
+        mvc.perform(get("/api/web/memes/requests/" + id).with(signedIn(11, "USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.memes[0].url").value("/generated/lost/01.jpg"));
+        mvc.perform(get("/api/web/memes/requests/" + id).with(signedIn(12, "USER"))) // someone else's request
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/web/memes/requests/00000000-0000-0000-0000-000000000000").with(signedIn(11, "USER")))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/web/memes/requests/bad!id").with(signedIn(11, "USER")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/web/memes/requests/" + id)).andExpect(status().isUnauthorized());
     }
 
     @Test
