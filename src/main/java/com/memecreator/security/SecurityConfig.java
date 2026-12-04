@@ -160,7 +160,7 @@ public class SecurityConfig {
         // Making memes and reading templates: programs (footballmeme) and admins
         auth.requestMatchers("/api/memes", "/api/memes/render", "/api/templates", "/api/templates/preview")
                 .hasAnyRole(SERVICE, ADMIN);
-        // The rendered images: anyone signed in or with a key
+        // The rendered images: signed in or with a key; GeneratedImageController then shows each caller only their own
         auth.requestMatchers("/generated/**").authenticated();
         // Everything else (Swagger, /admin/site, the old test page at /dev-index.html, ...): admin
         auth.anyRequest().hasRole(ADMIN);

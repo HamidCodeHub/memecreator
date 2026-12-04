@@ -6,6 +6,7 @@ import com.memecreator.config.MemeProperties;
 import com.memecreator.render.MemeRenderer;
 import com.memecreator.render.Watermarker;
 import com.memecreator.template.TextBox;
+import com.memecreator.service.MemeFolders;
 import com.memecreator.trace.GenerationTrace;
 import com.memecreator.trace.GenerationTrace.Step;
 import org.slf4j.Logger;
@@ -17,8 +18,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,7 +31,6 @@ import java.util.List;
 public class PhotoMemeService {
 
     private static final Logger log = LoggerFactory.getLogger(PhotoMemeService.class);
-    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
     /** Next to 00_upload.jpg: the areas captions must not cover, so edited memes are placed the same way. */
     static final String KEEP_CLEAR_FILE = "00_keep-clear.json";
@@ -79,8 +77,7 @@ public class PhotoMemeService {
         PhotoCaptionWriter.Result result = writer.write(prepared.aiDataUri(), cleanTopic, lang, count, level);
         PhotoPlan plan = result.plan();
 
-        String folder = STAMP.format(LocalDateTime.now()) + "_photo"
-                + (cleanTopic == null ? "" : "_" + slug(cleanTopic));
+        String folder = MemeFolders.newFolder("photo" + (cleanTopic == null ? "" : "_" + slug(cleanTopic)));
         Path dir = Path.of(props.outputDir()).resolve(folder).toAbsolutePath();
         List<PhotoMeme> memes = new ArrayList<>();
         List<KeepClearArea> keepClear = new ArrayList<>(trace.time("find faces",

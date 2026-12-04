@@ -4,8 +4,8 @@
 #   /srv/memesforlaughs/memecreator      this repository
 #   /srv/memesforlaughs/memecreator-fe   front-end repository
 #   /srv/memesforlaughs/aiproxy          AI gateway repository
-#   /data/memecreator/...                templates, memes, private photos, H2 database
-#   /data/postgres                       aiproxy's database
+#   /data/memecreator/...                templates, memes, private photos
+#   /data/postgres                       PostgreSQL: the aiproxy and memecreator databases
 #
 # Run from this folder:  docker compose up -d --build
 # Nothing publishes a port: the only way in is the Cloudflare Tunnel (cloudflared -> web:80).
@@ -26,6 +26,24 @@ services:
       interval: 5s
       retries: 20
     mem_limit: 512m
+
+  # Creates memecreator's own database and user in the same PostgreSQL (once; safe to run again). The container
+  # was first set up for aiproxy only, and POSTGRES_DB only acts on an empty data folder, hence this step.
+  db-init:
+    image: postgres:16
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: aiproxy
+      PGDATABASE: aiproxy
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      MEME_DB_PASSWORD: ${MEME_DB_PASSWORD:?set MEME_DB_PASSWORD in deploy/.env}
+    volumes:
+      - ./db-init.sh:/db-init.sh:ro
+    command: ["bash", "/db-init.sh"]
+    restart: "no"
 
   aiproxy:
     build: ../../aiproxy
@@ -52,10 +70,14 @@ services:
     build: ..
     restart: unless-stopped
     depends_on:
-      - aiproxy
+      aiproxy:
+        condition: service_started
+      db-init:
+        condition: service_completed_successfully
     environment:
       AI_GATEWAY_URL: http://aiproxy:8080
       AI_GATEWAY_API_KEY: ${AIPROXY_APP_KEY}
+      MEME_DB_PASSWORD: ${MEME_DB_PASSWORD:?set MEME_DB_PASSWORD in deploy/.env}
     # Google/Meta sign-in, admin email, mail. Only the variables written there are passed (an empty
     # SPRING_MAIL_HOST would switch mail sending on), so this is an env_file rather than "environment".
     env_file: memecreator.env

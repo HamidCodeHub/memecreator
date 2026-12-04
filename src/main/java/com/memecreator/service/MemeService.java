@@ -21,8 +21,6 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -34,7 +32,6 @@ import java.util.concurrent.ThreadLocalRandom;
 public class MemeService {
 
     private static final Logger log = LoggerFactory.getLogger(MemeService.class);
-    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
     private final TemplateRepository templates;
     private final LayoutRepository layouts;
@@ -72,7 +69,7 @@ public class MemeService {
         if (count < 1 || count > 12) {
             throw new IllegalArgumentException("count must be between 1 and 12");
         }
-        String folder = STAMP.format(LocalDateTime.now()) + "_" + slug(topic.strip());
+        String folder = MemeFolders.newFolder(slug(topic.strip()));
         return create(topic, templateNames, strategy, language, templates.findAll(), null, false, folder, count);
     }
 
@@ -93,7 +90,7 @@ public class MemeService {
                 .orElseThrow(() -> new IllegalArgumentException("Unknown template: " + templateId));
         String cleanTopic = topic.strip();
         language = (language == null || language.isBlank()) ? props.defaultLanguage() : language.strip();
-        String folder = STAMP.format(LocalDateTime.now()) + "_" + slug(cleanTopic);
+        String folder = MemeFolders.newFolder(slug(cleanTopic));
 
         try (GenerationTrace trace = GenerationTrace.open("set on \"" + template.name() + "\" for \"" + cleanTopic
                 + "\"").logTo(log)) {
@@ -198,7 +195,7 @@ public class MemeService {
 
     /** Renders one template with texts you provide (no AI call); handy for checking a layout. */
     public GeneratedMeme renderManual(String templateName, List<String> texts) {
-        String folder = STAMP.format(LocalDateTime.now()) + "_manual";
+        String folder = MemeFolders.newFolder("manual");
         return renderManual(templateName, texts, null, folder);
     }
 

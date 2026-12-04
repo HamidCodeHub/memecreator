@@ -34,8 +34,9 @@ spring:
     multipart:
       max-file-size: 10MB          # photo uploads (POST /api/memes/from-image)
       max-request-size: 11MB
-  # Accounts (email + password, linked Google/Facebook sign-ins). H2 file database next to the project; tables come
-  # from src/main/resources/db/migration (Flyway). For PostgreSQL later: change url/username/password only.
+  # Accounts (email + password, linked Google/Facebook sign-ins), favorites, memes. Locally an H2 file next to the
+  # project; on the server PostgreSQL (deploy/memecreator.yml). Tables come from src/main/resources/db/migration
+  # (Flyway) and work on both.
   datasource:
     # AUTO_SERVER: IntelliJ's database window can open the file while the app runs (and a second copy of the app
     # fails with a clear "port 8081 already in use" instead of "file is locked")

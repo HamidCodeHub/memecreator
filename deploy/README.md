@@ -6,7 +6,7 @@ with Docker Compose. Cloudflare sits in front: DNS, HTTPS and a Cloudflare Tunne
 ```
 browser ─► Cloudflare ─► tunnel ─► cloudflared ─► web (Caddy: React app at /app/, legal pages; the rest ─► memecreator)
                                                         └─► memecreator :8081 ─► aiproxy :8080 ─► Gemini / Groq
-                                                                                      └─► postgres
+                                                         └─► postgres ◄────────────────┘
 ```
 
 | Path on the server | What |
@@ -14,9 +14,10 @@ browser ─► Cloudflare ─► tunnel ─► cloudflared ─► web (Caddy: Re
 | `/srv/memesforlaughs/{memecreator,memecreator-fe,aiproxy}` | the three repositories |
 | `/data/memecreator/templates` | hand-picked templates (`E:\photos\meme`) |
 | `/data/memecreator/meme-storage` | harvested templates (`E:\photos\meme-storage`); the daily harvest refills it |
-| `/data/memecreator/{output,private,db}` | memes, private photos + API key hashes, H2 accounts database |
+| `/data/memecreator/{output,private}` | memes (each set visible only to the account that made it), private photos + API key hashes |
 | `/data/memecreator/site-examples` | example memes for the public pages (made at `/admin/site`) |
-| `/data/postgres` | aiproxy's database |
+| `/data/postgres` | PostgreSQL: the `aiproxy` and `memecreator` databases (accounts, favorites, memes) |
+| `/data/memecreator/db` | the old H2 database, kept as a backup after the move to PostgreSQL (`h2-to-postgres.sh`) |
 
 ## First time
 
@@ -38,5 +39,7 @@ cd /srv/memesforlaughs
 git -C memecreator pull && git -C memecreator-fe pull && git -C aiproxy pull
 cd memecreator/deploy && docker compose up -d --build
 ```
+
+Backup of both databases: `docker compose exec postgres pg_dumpall -U aiproxy | gzip > backup.sql.gz`.
 
 Logs: `docker compose logs -f memecreator`. Restarting memecreator signs everyone out (sessions live in memory).
