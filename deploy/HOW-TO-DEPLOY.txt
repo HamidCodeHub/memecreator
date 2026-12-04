@@ -1,0 +1,171 @@
+MEMESFORLAUGHS.COM - HOW TO DEPLOY
+==================================
+
+WHAT IS WHERE
+-------------
+Server:        Oracle Cloud (Milan), ubuntu@80.225.82.38, 1 CPU / 6 GB, reachable from Oracle Cloud Shell
+Code:          /srv/memesforlaughs/memecreator      (backend, Spring Boot, + deploy/ folder)
+               /srv/memesforlaughs/memecreator-fe   (React app and legal pages)
+               /srv/memesforlaughs/aiproxy          (AI gateway; a plain copy, NOT a git repository)
+Settings:      /srv/memesforlaughs/memecreator/deploy/.env            (passwords, keys, tunnel token)
+               /srv/memesforlaughs/memecreator/deploy/aiproxy.env     (Gemini key)
+               /srv/memesforlaughs/memecreator/deploy/memecreator.env (Google sign-in, admins, AdSense)
+Data:          /data/postgres (database), /data/memecreator (templates, memes, photos)
+
+Branches (both repositories, memecreator and memecreator-fe):
+  main     your everyday work
+  release  what is live on memesforlaughs.com. Pushing to it deploys.
+
+Good to know:
+  - Restarting the backend signs everybody out (sessions live in memory). Front-end-only changes don't.
+  - The pipeline does not run the tests. Run "mvn test" on your laptop before you deploy backend changes.
+  - Never run local-up.cmd on the laptop while the server is live: two copies on one Cloudflare tunnel
+    send visitors to either machine at random.
+
+
+A. NORMAL WAY: PUSH TO "release" (AUTOMATIC)
+--------------------------------------------
+1. Work, test and commit on main as usual, then push main:
+
+     cd E:\Work\memecreator          (or E:\Work\memecreator-fe)
+     git push origin main
+
+2. Deploy: copy main onto release.
+
+     git push origin main:release
+
+   Changed both repositories? Do it in both. A push to release in either repository deploys the release
+   branch of BOTH, so the second push just queues another deployment.
+
+3. Watch it: GitHub -> the repository -> Actions -> "Deploy" -> the newest run.
+   Green and "DEPLOY OK" at the end = live. Front-end-only changes take about 2 minutes; backend changes
+   5-10 minutes (the Java build is slow on 1 CPU).
+
+4. Open https://memesforlaughs.com and check your change. Use a private window if the browser shows the old
+   version.
+
+Deploy again without changes (for example after editing a settings file):
+   GitHub -> Actions -> Deploy -> "Run workflow" -> branch main -> Run workflow.
+   (It always deploys the release branch; "branch main" only picks which copy of the workflow runs.)
+
+Undo a bad deployment:
+   Easiest: fix it, or "git revert <commit>", on main, then "git push origin main:release" again.
+   Emergency (put back an older commit):
+     git log --oneline                    (find the last good commit, e.g. 3437d71)
+     git push --force origin 3437d71:release
+   Then bring main back in line (revert on main) so the next deployment doesn't bring the problem back.
+
+
+B. MANUAL WAY: FROM ORACLE CLOUD SHELL (IF GITHUB ACTIONS DOESN'T WORK)
+-----------------------------------------------------------------------
+1. Sign in at https://cloud.oracle.com (region Italy Northwest, Milan).
+2. Top right: "Developer tools" icon -> Cloud Shell. Wait for the prompt.
+3. Connect to the server:
+
+     ssh -i ~/.ssh/id_rsa ubuntu@80.225.82.38
+
+4. Deploy (same script GitHub uses). It keeps running even if Cloud Shell disconnects:
+
+     nohup bash /srv/memesforlaughs/memecreator/deploy/deploy.sh > ~/deploy-manual.log 2>&1 &
+     tail -f ~/deploy-manual.log          (Ctrl+C stops watching, not the deployment)
+
+   Wait for "DEPLOY OK". To deploy main instead of release (quick test):
+
+     DEPLOY_BRANCH=main bash /srv/memesforlaughs/memecreator/deploy/deploy.sh
+
+   Note: after that, the server follows main until the next normal deployment switches it back to release.
+
+5. Type "exit" to leave the server.
+
+Cloud Shell sessions end after a while: if the screen freezes, click "Reconnect", or close and reopen
+Cloud Shell. Your files there (~/.ssh/id_rsa) stay.
+
+
+C. CHANGING A SETTING (.env FILES)
+----------------------------------
+Example: a new AdSense ID, an admin email, a Google sign-in secret.
+
+1. Cloud Shell -> ssh -i ~/.ssh/id_rsa ubuntu@80.225.82.38
+2. Edit the file (Ctrl+O, Enter saves; Ctrl+X quits):
+
+     nano /srv/memesforlaughs/memecreator/deploy/memecreator.env
+
+3. Apply it:
+
+     bash /srv/memesforlaughs/up.sh
+
+ALWAYS use up.sh (or deploy.sh). A plain "docker compose up" in that folder does not read aiproxy.env:
+aiproxy would lose the Gemini key and captions would stop working.
+These files are never in git. Don't commit them and don't paste them anywhere.
+
+
+D. CHANGING AIPROXY (NOT COVERED BY THE PIPELINE)
+-------------------------------------------------
+The server has a plain copy of aiproxy. To update it:
+
+1. Laptop, PowerShell: pack the project without build output and secrets
+
+     tar -czf $HOME\Desktop\aiproxy.tgz --exclude=target --exclude=.idea --exclude=.git --exclude=.env -C E:\Work\tokenizer aiproxy
+
+2. Cloud Shell: Menu (top right of the Cloud Shell panel) -> Upload -> pick aiproxy.tgz
+3. Cloud Shell:
+
+     scp -i ~/.ssh/id_rsa aiproxy.tgz ubuntu@80.225.82.38:~
+     ssh -i ~/.ssh/id_rsa ubuntu@80.225.82.38
+     tar xzf ~/aiproxy.tgz -C /srv/memesforlaughs && rm ~/aiproxy.tgz
+     bash /srv/memesforlaughs/up.sh
+
+   (Files you deleted on the laptop stay on the server; harmless unless they are Java sources still compiled.)
+
+
+E. CHECKING AND FIXING
+----------------------
+All of these are on the server (Cloud Shell -> ssh -i ~/.ssh/id_rsa ubuntu@80.225.82.38).
+
+Is everything running?        docker ps
+Last deployments:             tail -50 ~/deploy.log
+Backend log, live:            cd /srv/memesforlaughs/memecreator/deploy
+                              docker compose --env-file .env --env-file aiproxy.env logs -f --tail 100 memecreator
+                              (other services: aiproxy, web, postgres, cloudflared; Ctrl+C to stop)
+Restart one service:          docker restart memesforlaughs-memecreator-1
+Disk space:                   df -h /
+Database backup (both apps):  docker exec memesforlaughs-postgres-1 pg_dumpall -U aiproxy | gzip > ~/backup-$(date +%F).sql.gz
+
+GitHub Actions errors:
+  "DEPLOY_SSH_KEY secret is missing"    -> add the secret (section F) in THAT repository.
+  "Permission denied (publickey)"       -> the secret is wrong or incomplete: copy it again, with the
+                                           BEGIN and END lines.
+  "Connection timed out"                -> the server is stopped or unreachable: Oracle console ->
+                                           Compute -> Instances -> memesforlaughs must be "Running".
+  "Another deployment is still running" -> wait, or run it again later.
+  "did not answer 200 within 5 minutes" -> the log lines below it show why. Usually a build or start
+                                           error: fix it on main and deploy again (or undo, section A).
+
+
+F. ONE-TIME SETUP OF THE PIPELINE (ALREADY PREPARED ON THE SERVER)
+------------------------------------------------------------------
+The server has a deploy key for GitHub. Its public half is in ~/.ssh/authorized_keys, limited to running
+deploy.sh and nothing else. GitHub needs the private half as a secret, in both repositories:
+
+1. Cloud Shell -> ssh -i ~/.ssh/id_rsa ubuntu@80.225.82.38, then show the private key:
+
+     cat ~/.ssh/github_deploy
+
+   Select and copy everything, from "-----BEGIN OPENSSH PRIVATE KEY-----" to
+   "-----END OPENSSH PRIVATE KEY-----" included.
+
+2. https://github.com/HamidCodeHub/memecreator/settings/secrets/actions -> "New repository secret"
+     Name:   DEPLOY_SSH_KEY
+     Secret: paste the key -> "Add secret"
+   Same again at https://github.com/HamidCodeHub/memecreator-fe/settings/secrets/actions
+
+3. Delete the private key from the server (GitHub has it now; the public half stays):
+
+     rm ~/.ssh/github_deploy
+
+4. Test: GitHub -> memecreator-fe -> Actions -> Deploy -> Run workflow. Green = the pipeline works.
+
+If the key ever leaks: on the server, delete the line ending in "github-actions-deploy" from
+~/.ssh/authorized_keys (nano ~/.ssh/authorized_keys). Even before that, it can only start a deployment.
+To make a new one: ssh-keygen -t ed25519 -N "" -C github-actions-deploy -f ~/.ssh/github_deploy, add a
+restricted line for it to authorized_keys like the old one, and repeat steps 1-3.

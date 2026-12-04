@@ -20,6 +20,9 @@ browser ─► Cloudflare ─► tunnel ─► cloudflared ─► web (Caddy: Re
 | `/data/postgres` | PostgreSQL: the `aiproxy` and `memecreator` databases (accounts, favorites, memes) |
 | `/data/memecreator/db` | the old H2 database, kept as a backup after the move to PostgreSQL (`h2-to-postgres.sh`) |
 
+Day-to-day deployments (push to the `release` branch, GitHub Actions, manual fallback): see
+[HOW-TO-DEPLOY.txt](HOW-TO-DEPLOY.txt).
+
 ## First time
 
 1. Create a read-only deploy key for the private aiproxy repository on the server:
