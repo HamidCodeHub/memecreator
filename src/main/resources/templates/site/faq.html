@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${meta.lang().code()}" lang="en">
+<head th:replace="~{site/fragments :: head}"></head>
+<body>
+<header th:replace="~{site/fragments :: header}"></header>
+
+<main id="main" class="wrap">
+    <div class="page-head">
+        <h1 th:text="#{faq.heading}">Frequently asked questions</h1>
+    </div>
+    <div class="prose faq">
+        <details th:each="q, it : ${faq}" th:open="${it.first}">
+            <summary><h2 style="display:inline;font:inherit;margin:0" th:text="${q.question()}">Is it free?</h2></summary>
+            <p th:text="${q.answer()}">Yes.</p>
+        </details>
+    </div>
+</main>
+
+<section class="cta-band">
+    <div class="wrap">
+        <h2 th:text="#{home.cta.title}">Your turn</h2>
+        <form th:replace="~{site/fragments :: make(null, #{make.label}, 'topic-bottom')}"></form>
+    </div>
+</section>
+<footer th:replace="~{site/fragments :: footer}"></footer>
+</body>
+</html>

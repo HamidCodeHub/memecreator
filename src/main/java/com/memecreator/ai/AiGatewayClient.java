@@ -2,6 +2,7 @@ package com.memecreator.ai;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.memecreator.config.AiGatewayProperties;
+import com.memecreator.trace.GenerationTrace;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -210,9 +211,11 @@ public class AiGatewayClient {
                     .retrieve()
                     .body(JsonNode.class);
         } catch (RestClientResponseException e) {
+            recordFailedCall(model, "HTTP " + e.getStatusCode().value(), start);
             throw new AiGatewayException("AI gateway returned " + e.getStatusCode().value() + ": "
                     + e.getResponseBodyAsString(), e);
         } catch (RestClientException e) {
+            recordFailedCall(model, "unreachable", start);
             throw new AiGatewayException("Could not reach AI gateway at " + props.baseUrl() + props.chatPath()
                     + " (" + e.getMessage() + ")", e);
         }
@@ -321,6 +324,10 @@ public class AiGatewayClient {
                     requested, model);
             logRoutingTrace(response.path("routing"));
         }
+        JsonNode attempts = response == null ? null : response.path("routing").path("attempts");
+        GenerationTrace.recordAiCall(new GenerationTrace.AiCall(requested, model, millis,
+                intOrNull(usage, "prompt_tokens"), intOrNull(usage, "completion_tokens"), reasoningTokens(usage),
+                attempts != null && attempts.isArray() ? attempts.size() : 1));
         if (usage != null && usage.isObject()) {
             log.info("AI call: model={}, prompt_tokens={}, completion_tokens={}, total_tokens={}, {} ms",
                     model,
@@ -331,6 +338,33 @@ public class AiGatewayClient {
         } else {
             log.info("AI call: model={}, {} ms (gateway reported no usage)", model, millis);
         }
+    }
+
+    /** A call that got no answer still took time: it goes in the set's timing summary too. */
+    private static void recordFailedCall(String model, String why, long startMillis) {
+        GenerationTrace.recordAiCall(new GenerationTrace.AiCall(model, "failed (" + why + ")",
+                System.currentTimeMillis() - startMillis, null, null, null, 1));
+    }
+
+    private static Integer intOrNull(JsonNode node, String field) {
+        if (node == null || !node.isObject()) {
+            return null;
+        }
+        JsonNode v = node.path(field);
+        return v.isIntegralNumber() && v.canConvertToInt() ? Integer.valueOf(v.intValue()) : null;
+    }
+
+    /**
+     * Thinking tokens, when the gateway reports them: OpenAI's usage.completion_tokens_details.reasoning_tokens, or
+     * a flat usage.reasoning_tokens. Part of completion_tokens, so they show how much of the answer time was spent
+     * thinking.
+     */
+    static Integer reasoningTokens(JsonNode usage) {
+        if (usage == null || !usage.isObject()) {
+            return null;
+        }
+        Integer nested = intOrNull(usage.path("completion_tokens_details"), "reasoning_tokens");
+        return nested != null ? nested : intOrNull(usage, "reasoning_tokens");
     }
 
     /** Prints aiproxy's "routing" explanation: what was tried, what failed and why. */

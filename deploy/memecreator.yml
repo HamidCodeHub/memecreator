@@ -25,5 +25,7 @@ meme:
     api-keys-file: /data/private/api-keys.json
   harvest:
     storage-dir: /data/meme-storage      # Imgflip / memegen.link downloads (E:\photos\meme-storage)
+  site:
+    examples-dir: /data/site-examples    # example memes for the public pages (made at /admin/site)
   accounts:
     public-url: https://memesforlaughs.com

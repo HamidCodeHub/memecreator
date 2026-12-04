@@ -29,6 +29,12 @@ public class Watermarker {
     /** Pictures narrower than this get no watermark (it would cover too much). */
     private static final int MIN_WIDTH = 160;
 
+    /** Smallest text size the watermark is ever drawn at. */
+    private static final int MIN_SIZE = 11;
+
+    /** When no corner is free, the pill may shrink down to this fraction of its normal size before a strip is added. */
+    private static final float MIN_SCALE = 0.7f;
+
     private final boolean enabled;
     private final String text;
     private final Font font;
@@ -51,9 +57,11 @@ public class Watermarker {
 
     /**
      * A copy of the meme with the watermark in a corner that doesn't touch a caption: bottom-right, bottom-left,
-     * top-right, then top-left. When every corner has a caption (classic top + bottom text), a thin dark strip is
-     * added under the picture instead, so a caption is never covered. Returns the same image when watermarks are
-     * off or the picture is too small.
+     * top-right, then top-left. When no corner is free at the normal size, the pill is tried again a little smaller
+     * (down to {@link #MIN_SCALE} of it), so busy templates such as Gru's Plan still get a corner pill. Only when
+     * even the smallest pill would touch a caption (classic top + bottom text) is a thin dark strip added under the
+     * picture instead, so a caption is never covered. Returns the same image when watermarks are off or the picture
+     * is too small.
      *
      * @param captionAreas the text boxes that got text, in fractions of the picture
      */
@@ -63,37 +71,33 @@ public class Watermarker {
         if (!enabled || w < MIN_WIDTH || h < MIN_WIDTH / 2) {
             return meme;
         }
-        int size = Math.max(11, Math.min(30, Math.round(Math.min(w, h * 1.4f) * 0.03f)));
-        Font f = font.deriveFont(Font.BOLD, (float) size);
-        BufferedImage probe = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
-        Graphics2D pg = probe.createGraphics();
-        FontMetrics fm = pg.getFontMetrics(f);
-        pg.dispose();
-        int padX = Math.round(size * 0.55f);
-        int padY = Math.round(size * 0.28f);
-        int boxW = fm.stringWidth(text) + 2 * padX;
-        int boxH = fm.getAscent() + fm.getDescent() + 2 * padY;
+        int size = Math.max(MIN_SIZE, Math.min(30, Math.round(Math.min(w, h * 1.4f) * 0.03f)));
         int inset = Math.max(4, Math.round(Math.min(w, h) * 0.015f));
 
-        int[][] corners = {
-                {w - inset - boxW, h - inset - boxH},   // bottom-right
-                {inset, h - inset - boxH},              // bottom-left
-                {w - inset - boxW, inset},              // top-right
-                {inset, inset}};                        // top-left
-        for (int[] c : corners) {
-            if (c[0] >= 0 && c[1] >= 0 && isFree(c[0], c[1], boxW, boxH, w, h, captionAreas)) {
-                BufferedImage out = copy(meme, w, h);
-                Graphics2D g = graphics(out);
-                try {
-                    pill(g, f, fm, c[0], c[1], boxW, boxH, padX, padY);
-                } finally {
-                    g.dispose();
+        int smallest = Math.max(MIN_SIZE, Math.round(size * MIN_SCALE));
+        for (int s = size; s >= smallest; s--) {
+            Pill pill = pill(s);
+            int[][] corners = {
+                    {w - inset - pill.boxW, h - inset - pill.boxH},   // bottom-right
+                    {inset, h - inset - pill.boxH},                   // bottom-left
+                    {w - inset - pill.boxW, inset},                   // top-right
+                    {inset, inset}};                                  // top-left
+            for (int[] c : corners) {
+                if (c[0] >= 0 && c[1] >= 0 && isFree(c[0], c[1], pill.boxW, pill.boxH, w, h, captionAreas)) {
+                    BufferedImage out = copy(meme, w, h);
+                    Graphics2D g = graphics(out);
+                    try {
+                        drawPill(g, pill, c[0], c[1]);
+                    } finally {
+                        g.dispose();
+                    }
+                    return out;
                 }
-                return out;
             }
         }
-        // No free corner: a strip under the picture
-        int stripH = boxH + 2 * Math.max(2, inset / 2);
+        // No free corner even for the smallest pill: a strip under the picture, at the normal size
+        Pill pill = pill(size);
+        int stripH = pill.boxH + 2 * Math.max(2, inset / 2);
         BufferedImage out = new BufferedImage(w, h + stripH, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = graphics(out);
         try {
@@ -101,12 +105,30 @@ public class Watermarker {
             g.fillRect(0, 0, w, h + stripH);
             g.drawImage(meme, 0, 0, null);
             g.setColor(Color.WHITE);
-            g.setFont(f);
-            g.drawString(text, w - inset - boxW + padX, h + (stripH - boxH) / 2 + padY + fm.getAscent());
+            g.setFont(pill.font);
+            g.drawString(text, w - inset - pill.boxW + pill.padX,
+                    h + (stripH - pill.boxH) / 2 + pill.padY + pill.metrics.getAscent());
         } finally {
             g.dispose();
         }
         return out;
+    }
+
+    /** The watermark's font and box at one text size. */
+    private record Pill(Font font, FontMetrics metrics, int padX, int padY, int boxW, int boxH) {
+    }
+
+    private Pill pill(int size) {
+        Font f = font.deriveFont(Font.BOLD, (float) size);
+        BufferedImage probe = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+        Graphics2D pg = probe.createGraphics();
+        FontMetrics fm = pg.getFontMetrics(f);
+        pg.dispose();
+        int padX = Math.round(size * 0.55f);
+        int padY = Math.round(size * 0.28f);
+        return new Pill(f, fm, padX, padY,
+                fm.stringWidth(text) + 2 * padX,
+                fm.getAscent() + fm.getDescent() + 2 * padY);
     }
 
     /** Whether the watermark rectangle (a little margin around it) stays clear of every caption area. */
@@ -125,14 +147,14 @@ public class Watermarker {
         return true;
     }
 
-    private void pill(Graphics2D g, Font f, FontMetrics fm, int x, int y, int boxW, int boxH, int padX, int padY) {
+    private void drawPill(Graphics2D g, Pill p, int x, int y) {
         g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.55f));
         g.setColor(new Color(0x1b1f2a));
-        g.fill(new RoundRectangle2D.Float(x, y, boxW, boxH, boxH, boxH));
+        g.fill(new RoundRectangle2D.Float(x, y, p.boxW, p.boxH, p.boxH, p.boxH));
         g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.95f));
         g.setColor(Color.WHITE);
-        g.setFont(f);
-        g.drawString(text, x + padX, y + padY + fm.getAscent());
+        g.setFont(p.font);
+        g.drawString(text, x + p.padX, y + p.padY + p.metrics.getAscent());
     }
 
     private static BufferedImage copy(BufferedImage src, int w, int h) {

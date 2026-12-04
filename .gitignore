@@ -1,6 +1,7 @@
 target/
 output/
 private/
+site-examples/
 .idea/
 *.iml
 .vscode/

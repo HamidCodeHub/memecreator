@@ -67,6 +67,20 @@ class WatermarkerTest {
     }
 
     @Test
+    void shrinksThePillInsteadOfAddingAStripWhenACornerAlmostFits() {
+        // Gru's Plan: four flipcharts, the bottom-left one starts at 30% of the width
+        List<TextBox> gru = List.of(
+                new TextBox(0.30, 0.06, 0.18, 0.42, TextBox.TextColor.BLACK, TextBox.VAlign.MIDDLE, ""),
+                new TextBox(0.80, 0.06, 0.18, 0.42, TextBox.TextColor.BLACK, TextBox.VAlign.MIDDLE, ""),
+                new TextBox(0.30, 0.56, 0.18, 0.42, TextBox.TextColor.BLACK, TextBox.VAlign.MIDDLE, ""),
+                new TextBox(0.80, 0.56, 0.18, 0.42, TextBox.TextColor.BLACK, TextBox.VAlign.MIDDLE, ""));
+        BufferedImage out = watermarker.apply(white(700, 448), gru);
+        assertEquals(448, out.getHeight(), "no strip");
+        assertTrue(changed(out, 0, 400, 210, 448), "bottom-left corner marked");
+        assertFalse(changed(out, 203, 0, 700, 448), "flipcharts untouched");
+    }
+
+    @Test
     void smallPicturesAndTurnedOffAreLeftAlone() {
         BufferedImage small = white(100, 100);
         assertSame(small, watermarker.apply(small, List.of()));

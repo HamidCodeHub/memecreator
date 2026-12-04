@@ -1,6 +1,7 @@
 package com.memecreator.security;
 
 import com.memecreator.account.AccountService;
+import com.memecreator.site.PublicSite;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -57,6 +58,21 @@ public class SecurityConfig {
     public static final String ADMIN = "ADMIN";
     /** A person calling the public API with their personal key. */
     public static final String API_USER = "API_USER";
+
+    /**
+     * The public website (home page, template pages, gallery, sitemap): everyone may read it. No session and no
+     * CSRF cookie, so the pages carry no Set-Cookie and Cloudflare can cache them. Pages and images only (GET/HEAD).
+     */
+    @Bean
+    @Order(0)
+    SecurityFilterChain publicSiteFilterChain(HttpSecurity http) throws Exception {
+        http.securityMatcher(PublicSite.matcher())
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .csrf(AbstractHttpConfigurer::disable) // reads only
+                .requestCache(AbstractHttpConfigurer::disable);
+        return http.build();
+    }
 
     /** Requests with an API key. */
     @Bean
@@ -133,7 +149,7 @@ public class SecurityConfig {
         auth.requestMatchers("/s/**").permitAll();                  // memes people chose to share: public
         auth.requestMatchers("/api/web/**").hasRole(USER);          // people only: rate-limited per account
         auth.requestMatchers("/api/v1/**").hasRole(API_USER);       // personal API keys: daily quota per account
-        auth.requestMatchers("/api/admin/**").hasRole(ADMIN);
+        auth.requestMatchers("/api/admin/**", "/admin/**").hasRole(ADMIN);
         if (openDevApis) {
             auth.anyRequest().permitAll();
             return;
@@ -146,7 +162,7 @@ public class SecurityConfig {
                 .hasAnyRole(SERVICE, ADMIN);
         // The rendered images: anyone signed in or with a key
         auth.requestMatchers("/generated/**").authenticated();
-        // Everything else (Swagger, the old test page at /, ...): admin
+        // Everything else (Swagger, /admin/site, the old test page at /dev-index.html, ...): admin
         auth.anyRequest().hasRole(ADMIN);
     }
 

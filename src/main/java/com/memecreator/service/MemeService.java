@@ -11,6 +11,8 @@ import com.memecreator.template.MemeTemplate;
 import com.memecreator.template.TemplateLayout;
 import com.memecreator.template.TemplateRepository;
 import com.memecreator.template.TextBox;
+import com.memecreator.trace.GenerationTrace;
+import com.memecreator.trace.GenerationTrace.Step;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -93,23 +95,32 @@ public class MemeService {
         language = (language == null || language.isBlank()) ? props.defaultLanguage() : language.strip();
         String folder = STAMP.format(LocalDateTime.now()) + "_" + slug(cleanTopic);
 
-        List<MemeCaption> captions = this.captions.captionVariations(cleanTopic, template, count, language);
-        List<GeneratedMeme> memes = new ArrayList<>();
-        for (MemeCaption c : captions) {
-            if (memes.size() == count) {
-                break;
+        try (GenerationTrace trace = GenerationTrace.open("set on \"" + template.name() + "\" for \"" + cleanTopic
+                + "\"").logTo(log)) {
+            try {
+                trace.step(Step.WRITING, 0, count);
+                List<MemeCaption> captions = this.captions.captionVariations(cleanTopic, template, count, language);
+                List<MemeCaption> usable = captions.stream()
+                        .filter(c -> c.texts() != null && !c.texts().stream().allMatch(t -> t == null || t.isBlank()))
+                        .limit(count)
+                        .toList();
+                if (usable.isEmpty()) {
+                    throw new AiGatewayException("The AI did not return any usable captions");
+                }
+                List<GeneratedMeme> memes = new ArrayList<>();
+                trace.step(Step.DRAWING, 0, usable.size());
+                for (MemeCaption c : usable) {
+                    memes.add(render(trace, folder, memes.size() + 1, template, c, null));
+                    trace.step(Step.DRAWING, memes.size(), usable.size());
+                }
+                log.info("Created {} {} memes on \"{}\" for \"{}\" in {}", memes.size(), language, template.name(),
+                        cleanTopic, outputDir(folder));
+                return new MemeBatch(cleanTopic, language, outputDir(folder).toString(), memes);
+            } catch (RuntimeException e) {
+                trace.fail(e);
+                throw e;
             }
-            if (c.texts() == null || c.texts().stream().allMatch(t -> t == null || t.isBlank())) {
-                continue;
-            }
-            memes.add(render(folder, memes.size() + 1, template, c, null));
         }
-        if (memes.isEmpty()) {
-            throw new AiGatewayException("The AI did not return any usable captions");
-        }
-        log.info("Created {} {} memes on \"{}\" for \"{}\" in {}", memes.size(), language, template.name(),
-                cleanTopic, outputDir(folder));
-        return new MemeBatch(cleanTopic, language, outputDir(folder).toString(), memes);
     }
 
     /** A change to a template image before the captions are drawn, e.g. pasting the user's face. */
@@ -145,33 +156,44 @@ public class MemeService {
                 throw new IllegalArgumentException("Template \"" + t.name() + "\" can't be used here");
             }
         }
-        List<MemeCaption> suggestions;
-        List<MemeTemplate> fallback;
+        try (GenerationTrace trace = GenerationTrace.open("set for \"" + (cleanTopic == null ? "(no topic)" : cleanTopic)
+                + "\"").logTo(log)) {
+            try {
+                List<MemeCaption> suggestions;
+                List<MemeTemplate> fallback;
 
-        if (!fixed.isEmpty()) {
-            suggestions = captions.captionTemplates(aiTopic, fixed, language, faceCharacters);
-            fallback = fixed;
-            count = fixed.size();
-        } else if (strategy == Strategy.RANDOM) {
-            fallback = randomFrom(pool, count);
-            suggestions = captions.captionTemplates(aiTopic, fallback, language, faceCharacters);
-        } else {
-            suggestions = captions.chooseAndCaption(aiTopic, pool, count, language, faceCharacters);
-            fallback = randomFrom(pool, count * 2);
-        }
+                trace.step(Step.WRITING, 0, fixed.isEmpty() ? count : fixed.size());
+                if (!fixed.isEmpty()) {
+                    suggestions = captions.captionTemplates(aiTopic, fixed, language, faceCharacters);
+                    fallback = fixed;
+                    count = fixed.size();
+                } else if (strategy == Strategy.RANDOM) {
+                    fallback = randomFrom(pool, count);
+                    suggestions = captions.captionTemplates(aiTopic, fallback, language, faceCharacters);
+                } else {
+                    suggestions = captions.chooseAndCaption(aiTopic, pool, count, language, faceCharacters);
+                    fallback = randomFrom(pool, count * 2);
+                }
 
-        List<Pair> pairs = pair(suggestions, fixed, fallback, pool, count);
-        if (pairs.isEmpty()) {
-            throw new AiGatewayException("The AI did not return any usable captions");
-        }
+                List<Pair> pairs = pair(suggestions, fixed, fallback, pool, count);
+                if (pairs.isEmpty()) {
+                    throw new AiGatewayException("The AI did not return any usable captions");
+                }
 
-        List<GeneratedMeme> memes = new ArrayList<>();
-        for (int i = 0; i < pairs.size(); i++) {
-            Pair p = pairs.get(i);
-            memes.add(render(folder, i + 1, p.template(), p.caption(), decorate));
+                List<GeneratedMeme> memes = new ArrayList<>();
+                trace.step(Step.DRAWING, 0, pairs.size());
+                for (int i = 0; i < pairs.size(); i++) {
+                    Pair p = pairs.get(i);
+                    memes.add(render(trace, folder, i + 1, p.template(), p.caption(), decorate));
+                    trace.step(Step.DRAWING, i + 1, pairs.size());
+                }
+                log.info("Created {} {} memes for \"{}\" in {}", memes.size(), language, aiTopic, outputDir(folder));
+                return new MemeBatch(cleanTopic, language, outputDir(folder).toString(), memes);
+            } catch (RuntimeException e) {
+                trace.fail(e);
+                throw e;
+            }
         }
-        log.info("Created {} {} memes for \"{}\" in {}", memes.size(), language, aiTopic, outputDir(folder));
-        return new MemeBatch(cleanTopic, language, outputDir(folder).toString(), memes);
     }
 
     /** Renders one template with texts you provide (no AI call); handy for checking a layout. */
@@ -201,6 +223,11 @@ public class MemeService {
 
     public TemplateLayout layoutOf(MemeTemplate template) {
         return layouts.layoutFor(template);
+    }
+
+    private GeneratedMeme render(GenerationTrace trace, String folder, int index, MemeTemplate template,
+                                 MemeCaption caption, Decorator decorate) {
+        return trace.time("render", () -> render(folder, index, template, caption, decorate));
     }
 
     private GeneratedMeme render(String folder, int index, MemeTemplate template, MemeCaption caption,

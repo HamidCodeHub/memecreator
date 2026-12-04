@@ -437,9 +437,10 @@ public class AccountService implements UserDetailsService {
         return t;
     }
 
+    /** The web app (memecreator-fe, served under /app/) with the email's token. */
     private String link(String param, String token) {
         String base = props.publicUrl().endsWith("/") ? props.publicUrl() : props.publicUrl() + "/";
-        return base + "?" + param + "=" + token;
+        return base + "app/?" + param + "=" + token;
     }
 
     static String hash(String token) {

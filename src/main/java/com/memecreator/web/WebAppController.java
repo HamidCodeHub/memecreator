@@ -2,10 +2,9 @@ package com.memecreator.web;
 
 import com.memecreator.account.AccountPrincipal;
 import com.memecreator.account.AccountService;
-import com.memecreator.account.MemeSet;
+import com.memecreator.account.MemeJob;
 import com.memecreator.account.PromptQuota;
 import com.memecreator.account.UserAccount;
-import com.memecreator.security.GenerationLimiter;
 import com.memecreator.security.WebProperties;
 import com.memecreator.security.WebUser;
 import com.memecreator.service.MemeService;
@@ -36,12 +35,14 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /** The signed-in web app's API (the memecreator-fe repository). Everything except /providers and /legal needs a signed-in user. */
@@ -53,24 +54,24 @@ public class WebAppController {
     /** Placeholder client id in application.yml; such providers are shown as "not set up yet". */
     static final String NOT_CONFIGURED = "not-configured";
     private static final Map<String, String> LABELS = Map.of("google", "Google", "facebook", "Facebook");
-    /** How long GET /memes/requests/{id} waits for a set that is still being made */
+    /** How long GET /memes/requests/{id} waits for news about a set that is still being made */
     static final Duration LOOKUP_WAIT = Duration.ofSeconds(20);
+    /** RFC 7240: "Prefer: respond-async" asks POST /memes and /photo-memes to answer at once (202). */
+    static final String PREFER = "Prefer";
 
     private final MemeService memes;
-    private final GenerationLimiter limiter;
     private final WebProperties props;
     private final ObjectProvider<InMemoryClientRegistrationRepository> registrations;
     private final AccountService accounts;
     private final PromptQuota quota;
     private final MemeSetRequests requests;
 
-    public WebAppController(MemeService memes, GenerationLimiter limiter, WebProperties props,
+    public WebAppController(MemeService memes, WebProperties props,
                             ObjectProvider<InMemoryClientRegistrationRepository> registrations,
                             AccountService accounts, PromptQuota quota, MemeSetRequests requests) {
         this.quota = quota;
         this.requests = requests;
         this.memes = memes;
-        this.limiter = limiter;
         this.props = props;
         this.registrations = registrations;
         this.accounts = accounts;
@@ -170,61 +171,88 @@ public class WebAppController {
 
     @Operation(summary = "Make a set of memes", description = "meme.web.memes-per-set memes (6) about the topic; "
             + "the AI picks the templates. Each set is one prompt: meme.web.free-prompts-per-day per day on the "
-            + "FREE plan (429 DAILY_LIMIT after that), and at most meme.web.max-sets-per-hour per hour. Optional "
-            + MemeSetRequests.HEADER + " header: the browser's id for this request; sending the same id again "
-            + "returns the same set instead of making (and counting) a new one.")
+            + "FREE plan (429 DAILY_LIMIT after that), and at most meme.web.max-sets-per-hour per hour; both are checked "
+            + "at once. The set is made in the background, one at a time per account. With the header "
+            + "\"Prefer: respond-async\" the answer comes at once: 202 with the request (requestId, status, step); "
+            + "then GET /memes/requests/{requestId}. Without it the request waits for the set (200), like before. "
+            + "While the account is already making a set, the answer is that set (alreadyRunning: true), not a new "
+            + "one. Optional " + MemeSetRequests.HEADER + " header: the browser's id for this request; sending the "
+            + "same id again returns the same set instead of making (and counting) a new one. 503 BUSY when too "
+            + "many sets are waiting.")
     @PostMapping("/memes")
-    public WebMemeSet create(@Valid @RequestBody WebMemeRequest request, Authentication auth,
-                             @RequestHeader(value = MemeSetRequests.HEADER, required = false) String requestId) {
+    public ResponseEntity<?> create(@Valid @RequestBody WebMemeRequest request, Authentication auth,
+                                    @RequestHeader(value = MemeSetRequests.HEADER, required = false) String requestId,
+                                    @RequestHeader(value = PREFER, required = false) String prefer) {
         WebUser user = currentUser(auth);
         if (!user.termsAccepted()) {
             throw new AccountService.TermsNotAcceptedException();
         }
-        String userId = user.id();
         long accountId = accountId(user);
-        return requests.run(accountId, requestId, () -> make(request, userId, accountId));
+        MemeSetRequests.Ticket ticket = requests.submit(accountId, planOf(accountId), requestId,
+                MemeJob.Kind.TOPIC, request.topic().strip(), () -> make(request));
+        return answer(requests, accountId, ticket, prefer);
     }
 
-    @Operation(summary = "A set I already asked for", description = "The set made by POST /memes or /photo-memes "
-            + "with this " + MemeSetRequests.HEADER + " id, for a page that lost the answer (a phone that switched "
-            + "apps, a reloaded tab). Never makes or counts a set. Waits up to 20 s while it's still being made, "
-            + "then 202 {status: RUNNING}; 404 when the request never arrived, failed (not counted) or is too old.")
-    @GetMapping("/memes/requests/{requestId}")
-    public ResponseEntity<?> requested(@PathVariable String requestId, Authentication auth) {
-        long accountId = accountId(currentUser(auth));
-        MemeSetRequests.Lookup found = requests.find(accountId, requestId, LOOKUP_WAIT);
-        return switch (found.status()) {
-            case DONE -> ResponseEntity.ok(found.set());
-            case RUNNING -> ResponseEntity.accepted().body(Map.of("status", "RUNNING"));
-            case UNKNOWN -> ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "No such request."));
-        };
-    }
-
-    private WebMemeSet make(WebMemeRequest request, String userId, long accountId) {
-        PromptQuota.Usage usage = quota.acquire(accountId, planOf(accountId)); // 429 DAILY_LIMIT when used up
-        MemeBatch batch;
-        try {
-            limiter.acquire(userId);
-            try {
-                batch = request.template() == null || request.template().isBlank()
-                        ? memes.create(request.topic(), null, Strategy.AI_PICK, request.language(),
-                        props.memesPerSet())
-                        : memes.createOnTemplate(request.topic(), request.template().strip(), request.language(),
-                        props.memesPerSet());
-            } catch (RuntimeException e) {
-                limiter.release(userId); // a failed set doesn't count
-                throw e;
-            }
-            accounts.recordMemeSet(accountId, batch.folder(), batch.topic(), MemeSet.Source.WEB);
-        } finally {
-            quota.release(accountId); // a recorded set is now counted from the database
+    /**
+     * The answer to a POST that queued (or found) a set: at once with "Prefer: respond-async" (202 and the request),
+     * otherwise the set when it's done (or 202 if it takes longer than meme.web.jobs.max-wait).
+     */
+    static ResponseEntity<?> answer(MemeSetRequests requests, long accountId, MemeSetRequests.Ticket ticket,
+                                    String prefer) {
+        if (prefer != null && prefer.toLowerCase(Locale.ROOT).contains("respond-async")) {
+            return ResponseEntity.accepted().header("Preference-Applied", "respond-async").body(ticket.view());
         }
-        accounts.recordMemes(accountId, batch.memes().stream()
-                .map(m -> new AccountService.MemeRecipe(m.url(), m.template(), null, m.texts())).toList());
-        return new WebMemeSet(batch.topic(), batch.language(), batch.memes().stream()
+        return requests.awaitSet(accountId, ticket.requestId())
+                .<ResponseEntity<?>>map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.accepted().body(ticket.view()));
+    }
+
+    @Operation(summary = "A set I asked for", description = "The set made by POST /memes or /photo-memes with this "
+            + MemeSetRequests.HEADER + " id: 200 with the set when it's done; 202 with its progress (status QUEUED or "
+            + "RUNNING, step WRITING / DRAWING with done of total, and a version) while it's being made; the error "
+            + "(e.g. 503 AI_UNAVAILABLE, 503 RESTARTED) when it failed, which didn't count; 404 when the request never "
+            + "arrived or is too old. Never makes or counts a set. Waits up to 20 s for news: with since=<version> "
+            + "until anything changes (progress), without it until the set is done.")
+    @GetMapping("/memes/requests/{requestId}")
+    public ResponseEntity<?> requested(@PathVariable String requestId, @RequestParam(required = false) Long since,
+                                       Authentication auth) {
+        long accountId = accountId(currentUser(auth));
+        return requests.find(accountId, requestId, since, LOOKUP_WAIT)
+                .<ResponseEntity<?>>map(found -> {
+                    if (found.failure() != null) {
+                        return ApiExceptionHandler.failed(found.failure());
+                    }
+                    if (found.view().status() == MemeJob.Status.DONE) {
+                        return ResponseEntity.ok(found.view().set());
+                    }
+                    return ResponseEntity.accepted().body(found.view());
+                })
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "No such request.")));
+    }
+
+    @Operation(summary = "The set I'm making now", description = "For a page that just opened: the set this account "
+            + "is making (another tab, a reload, another device), or one that finished in the last 30 minutes while no "
+            + "page was open (status DONE, with the memes; it's then marked as shown). 204 when there is none.")
+    @GetMapping("/memes/active")
+    public ResponseEntity<MemeSetRequests.JobView> active(Authentication auth) {
+        long accountId = accountId(currentUser(auth));
+        return requests.active(accountId)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /** Makes the set; runs on a worker thread (see MemeSetRequests). */
+    private MemeSetRequests.Made make(WebMemeRequest request) {
+        MemeBatch batch = request.template() == null || request.template().isBlank()
+                ? memes.create(request.topic(), null, Strategy.AI_PICK, request.language(), props.memesPerSet())
+                : memes.createOnTemplate(request.topic(), request.template().strip(), request.language(),
+                props.memesPerSet());
+        WebMemeSet set = new WebMemeSet(batch.topic(), batch.language(), batch.memes().stream()
                 .map(m -> new WebMeme(m.template(), m.texts(), m.url()))
-                .toList(), usage.remaining());
+                .toList());
+        return new MemeSetRequests.Made(set, batch.folder(), batch.topic(), batch.memes().stream()
+                .map(m -> new AccountService.MemeRecipe(m.url(), m.template(), null, m.texts())).toList());
     }
 
     // ---- terms and account ------------------------------------------------------------------------------------

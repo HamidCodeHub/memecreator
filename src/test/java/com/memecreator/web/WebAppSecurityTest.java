@@ -1,6 +1,7 @@
 package com.memecreator.web;
 
 import com.memecreator.account.ApiProperties;
+import com.memecreator.account.MemeJobRepository;
 import com.memecreator.account.MemeSetRepository;
 import com.memecreator.account.PromptQuota;
 
@@ -72,6 +73,11 @@ class WebAppSecurityTest {
 
     @MockBean
     MemeSetRepository memeSets;
+
+
+    @MockBean
+
+    MemeJobRepository memeJobs;
 
     @MockBean
     MemeService memeService;
@@ -206,6 +212,55 @@ class WebAppSecurityTest {
         mvc.perform(get("/api/web/memes/requests/bad!id").with(signedIn(11, "USER")))
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/web/memes/requests/" + id)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void withPreferRespondAsyncTheAnswerComesAtOnceAndTheSetLater() throws Exception {
+        when(accountService.find(13L)).thenReturn(Optional.of(account(13, "async@example.com", "Async")));
+        when(memeService.create(eq("slow ai"), isNull(), eq(Strategy.AI_PICK), isNull(), eq(6)))
+                .thenReturn(new MemeBatch("slow ai", "English", "E:/secret/slow",
+                        List.of(new GeneratedMeme("Drake Hotline Bling", List.of("a", "b"), "/generated/slow/01.jpg",
+                                "E:/secret/slow/01.jpg"))));
+        String id = "5b1c2a7e-0b9d-4c8e-9a11-5d2f6e7a8b90";
+
+        mvc.perform(post("/api/web/memes").with(signedIn(13, "USER")).with(sessionCookie()).with(csrf())
+                        .header(MemeSetRequests.HEADER, id).header("Prefer", "respond-async")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"topic\": \"slow ai\"}"))
+                .andExpect(status().isAccepted())
+                .andExpect(header().string("Preference-Applied", "respond-async"))
+                .andExpect(jsonPath("$.requestId").value(id))
+                .andExpect(jsonPath("$.kind").value("TOPIC"))
+                .andExpect(jsonPath("$.alreadyRunning").value(false))
+                .andExpect(jsonPath("$.set").doesNotExist());
+
+        mvc.perform(get("/api/web/memes/requests/" + id).with(signedIn(13, "USER"))) // waits for the set
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.memes[0].url").value("/generated/slow/01.jpg"))
+                .andExpect(jsonPath("$.memes[0].file").doesNotExist())
+                .andExpect(jsonPath("$.promptsLeft").value(9));
+        verify(accountService).recordMemeSet(13L, "E:/secret/slow", "slow ai", MemeSet.Source.WEB);
+        // the page got it, so a page opening now has nothing to pick up
+        mvc.perform(get("/api/web/memes/active").with(signedIn(13, "USER"))).andExpect(status().isNoContent());
+        mvc.perform(get("/api/web/memes/active")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aSetThatFailedInTheBackgroundAnswersItsErrorWhenLookedUp() throws Exception {
+        when(accountService.find(14L)).thenReturn(Optional.of(account(14, "broken@example.com", "Broken")));
+        when(memeService.create(eq("broken ai"), isNull(), eq(Strategy.AI_PICK), isNull(), eq(6)))
+                .thenThrow(new AiGatewayException("Groq 429 at http://aiproxy:8080"));
+        String id = "6c1c2a7e-0b9d-4c8e-9a11-5d2f6e7a8b90";
+
+        mvc.perform(post("/api/web/memes").with(signedIn(14, "USER")).with(sessionCookie()).with(csrf())
+                        .header(MemeSetRequests.HEADER, id).header("Prefer", "respond-async")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"topic\": \"broken ai\"}"))
+                .andExpect(status().isAccepted());
+        mvc.perform(get("/api/web/memes/requests/" + id).with(signedIn(14, "USER")))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().string("Retry-After", "60"))
+                .andExpect(jsonPath("$.code").value("AI_UNAVAILABLE"))
+                .andExpect(jsonPath("$.detail").value(ApiExceptionHandler.AI_UNAVAILABLE_MESSAGE));
+        verify(accountService, never()).recordMemeSet(eq(14L), any(), any(), any());
     }
 
     @Test

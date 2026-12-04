@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.memecreator.template.LayoutRepository;
 import com.memecreator.template.MemeTemplate;
 import com.memecreator.template.TemplateLayout;
+import com.memecreator.trace.GenerationTrace;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -79,7 +80,8 @@ public class CaptionGenerator {
      */
     public List<MemeCaption> chooseAndCaption(String topic, List<MemeTemplate> available, int count, String language,
                                               boolean faceCharacters) {
-        List<MemeTemplate> listed = shortlist.pick(NO_TOPIC.equals(topic) ? null : topic, available, count);
+        List<MemeTemplate> listed = GenerationTrace.timed("shortlist",
+                () -> shortlist.pick(NO_TOPIC.equals(topic) ? null : topic, available, count));
         log.debug("Listing {} of {} templates in the prompt", listed.size(), available.size());
         String prompt = """
                 Topic: %s
@@ -95,7 +97,7 @@ public class CaptionGenerator {
                 %s
                 """.formatted(topic, count, rules(language, faceCharacters), describe(listed, faceCharacters),
                 faceCharacters ? FACE_JSON_SHAPE : JSON_SHAPE);
-        return CaptionParser.parse(client.chat(SYSTEM_PROMPT, prompt), mapper);
+        return parse(client.chat(SYSTEM_PROMPT, prompt));
     }
 
     /** {@code count} different jokes about the topic, all on the one template the user picked. */
@@ -115,7 +117,7 @@ public class CaptionGenerator {
                 %s
                 """.formatted(topic, count, rules(language, false), describe(List.of(template), false), count,
                 JSON_SHAPE);
-        return CaptionParser.parse(client.chat(SYSTEM_PROMPT, prompt), mapper);
+        return parse(client.chat(SYSTEM_PROMPT, prompt));
     }
 
     /** Captions templates that were already chosen (randomly or by the caller). */
@@ -139,7 +141,11 @@ public class CaptionGenerator {
                 %s
                 """.formatted(topic, templates.size(), rules(language, faceCharacters), describe(templates, faceCharacters),
                 faceCharacters ? FACE_JSON_SHAPE : JSON_SHAPE);
-        return CaptionParser.parse(client.chat(SYSTEM_PROMPT, prompt), mapper);
+        return parse(client.chat(SYSTEM_PROMPT, prompt));
+    }
+
+    private List<MemeCaption> parse(String answer) {
+        return GenerationTrace.timed("parse", () -> CaptionParser.parse(answer, mapper));
     }
 
     private static String rules(String language, boolean faceCharacters) {

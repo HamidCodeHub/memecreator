@@ -1,0 +1,393 @@
+/* The public website (templates/site). Same brand as the web app (memecreator-fe/src/styles.css): marker yellow,
+   ink, paper; Anton for headings, Atkinson Hyperlegible for text. Fonts are served from here, never Google (GDPR). */
+
+@font-face {
+  font-family: 'Anton';
+  src: url('/site/fonts/anton-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  src: url('/site/fonts/atkinson-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  src: url('/site/fonts/atkinson-700.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --fog: #e9ecf1;
+  --paper: #ffffff;
+  --ink: #1b1f2a;
+  --slate: #5b6375;
+  --line: #cbd1db;
+  --marker: #ffd23f;
+  --on-marker: #1b1f2a;
+  --focus: #2747d9;
+  --inverse: #1b1f2a;
+  --on-inverse: #ffffff;
+  --frame: #8a93a6;
+  --hover: #f6f7f9;
+  --step--1: 0.8125rem;
+  --radius-control: 10px;
+  --display: 'Anton', Impact, 'Arial Narrow Bold', sans-serif;
+  --body: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --radius: 10px;
+  --wide: 1120px;
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --fog: #13161d;
+  --paper: #1d212b;
+  --ink: #e9ecf2;
+  --slate: #a5aec0;
+  --line: #343b4b;
+  --focus: #93a6ff;
+  --inverse: #0b0d12;
+  --on-inverse: #e9ecf2;
+  --frame: #5e6780;
+  --hover: #272c38;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--fog);
+  color: var(--ink);
+  font: 1.0625rem/1.55 var(--body);
+}
+img { max-width: 100%; height: auto; display: block; }
+picture { display: block; }
+a { color: inherit; }
+a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+h1, h2, h3 { font-family: var(--display); font-weight: 400; line-height: 1.15; letter-spacing: 0.01em; margin: 0; }
+h1 { font-size: clamp(2.1rem, 6vw, 3.4rem); }
+h2 { font-size: clamp(1.6rem, 4vw, 2.1rem); }
+h3 { font-size: 1.3rem; }
+p { margin: 0; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: 12px; top: 12px; z-index: 10; background: var(--paper); padding: 8px 12px; }
+.wrap { width: 100%; max-width: var(--wide); margin: 0 auto; padding: 0 20px; }
+main { flex: 1; }
+.muted { color: var(--slate); }
+.small { font-size: 0.875rem; }
+
+/* ---- header: the web app's bar (memecreator-fe styles.css, same rules) ----------------------------------------- */
+.site-header { position: sticky; top: 0; z-index: 10; background: var(--paper); border-bottom: 1px solid var(--line); }
+.site-header-inner {
+  max-width: 1120px; margin: 0 auto; padding: 10px 24px; min-height: 64px;
+  display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 16px;
+}
+.header-account { display: flex; align-items: center; gap: 6px; min-width: 0; justify-self: start; }
+.header-brand { justify-self: center; display: inline-flex; padding: 4px; border-radius: var(--radius-control); }
+.site-nav { display: flex; align-items: center; gap: 4px; justify-self: end; min-width: 0; }
+.site-nav > * { flex-shrink: 0; }
+.header-account .quiet, .nav-link, .contact-button { white-space: nowrap; }
+.nav-link, .account-link {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px;
+  border-radius: var(--radius-control); color: var(--ink); font-weight: 700; text-decoration: none; min-width: 0;
+}
+a.nav-link:hover, a.account-link:hover { background: var(--fog); }
+.nav-link[aria-current='page'] {
+  text-decoration: underline; text-decoration-color: var(--marker); text-decoration-thickness: 4px; text-underline-offset: 6px;
+}
+.contact-button {
+  display: inline-flex; align-items: center; min-height: 40px; margin-left: 6px; padding: 0 16px;
+  border: 2px solid var(--on-marker); border-radius: var(--radius-control);
+  background: var(--marker); color: var(--on-marker); font-weight: 700; text-decoration: none;
+}
+/* Sign in (signed out only): dark, next to Contact us, like the web app's */
+.signin-button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin-left: 6px; padding: 0 14px;
+  border: 2px solid var(--ink); border-radius: var(--radius-control); background: var(--ink); color: var(--paper);
+  font-weight: 700; text-decoration: none; white-space: nowrap;
+}
+.signin-button:hover { background: color-mix(in srgb, var(--ink) 85%, var(--paper)); }
+.contact-button:hover { background: color-mix(in srgb, var(--marker) 80%, #1b1f2a); }
+.quiet {
+  padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--radius-control);
+  background: var(--paper); color: var(--ink); font: inherit; cursor: pointer;
+}
+.quiet:hover { border-color: var(--slate); }
+.quiet.as-link { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); }
+.avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex: none; }
+.avatar-initial { display: grid; place-items: center; background: var(--ink); color: var(--paper); font-weight: 700; font-size: var(--step--1); }
+.account-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 18ch; }
+.icon-button {
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: none;
+  border-radius: var(--radius-control); background: none; color: var(--ink); cursor: pointer;
+}
+.icon-button:hover { background: var(--fog); }
+.theme-toggle { margin-left: 2px; }
+.icon-sun { display: none; }
+:root[data-theme='dark'] .icon-sun { display: block; }
+:root[data-theme='dark'] .icon-moon { display: none; }
+.header-tools { display: flex; align-items: center; gap: 4px; }
+.lang-switch { position: relative; display: inline-flex; align-items: center; margin-left: 2px; color: var(--ink); }
+.lang-switch svg { position: absolute; left: 9px; pointer-events: none; }
+.lang-switch select {
+  min-height: 40px; padding: 0 10px 0 32px; border: 1px solid var(--line); border-radius: var(--radius-control);
+  background: var(--paper); color: var(--ink); font: 700 var(--step--1) var(--body); cursor: pointer;
+}
+.lang-switch select:hover { border-color: var(--frame); }
+.logo { display: inline-flex; color: var(--ink); }
+.logo svg { display: block; height: 100%; width: auto; }
+.logo-header { height: 34px; }
+.logo-footer { height: 28px; }
+.logo-phone { height: 28px; }
+
+@media (max-width: 960px) {
+  .site-header-inner { grid-template-columns: 1fr auto auto; row-gap: 4px; column-gap: 8px; padding: 8px 12px; }
+  .header-tools { grid-column: 2; grid-row: 1; }
+  .header-brand { justify-self: end; grid-column: 3; grid-row: 1; }
+  .site-nav { grid-column: 1 / -1; justify-self: stretch; justify-content: flex-start; overflow-x: auto; }
+  .contact-button { margin-left: auto; }
+}
+
+/* phones: menu button, the logo in the middle, the profile picture (the app's phone header) */
+.phone-header { display: none; }
+@media (max-width: 720px) {
+  .site-header-inner { display: none; }
+  .phone-header {
+    display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px;
+    min-height: 60px; padding: 8px 12px;
+  }
+  .phone-header .header-brand { grid-column: 2; grid-row: 1; justify-self: center; }
+}
+@media (max-width: 360px) { .logo-phone { height: 22px; } }
+.phone-menu-button { width: 44px; height: 44px; list-style: none; }
+.phone-menu-button::-webkit-details-marker { display: none; }
+.phone-signin {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  background: var(--ink); color: var(--paper); justify-self: end;
+}
+.phone-menu-signin {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px;
+  border: 2px solid var(--ink); border-radius: 14px; background: var(--ink); color: var(--paper);
+  font-weight: 700; text-decoration: none;
+}
+.phone-avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
+.phone-avatar .avatar { width: 36px; height: 36px; }
+.public-menu-panel {
+  position: absolute; left: 0; right: 0; top: 100%; z-index: 9;
+  max-height: calc(100dvh - 60px); overflow-y: auto;
+  background: var(--paper); border-bottom: 1px solid var(--line);
+  padding: 8px 16px 20px; display: flex; flex-direction: column; gap: 12px;
+}
+.phone-menu-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.phone-menu-link {
+  display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 0 12px; border-radius: 12px;
+  color: var(--ink); font-weight: 700; text-decoration: none;
+}
+.phone-menu-link > span { flex: 1; }
+.phone-menu-link:hover { background: var(--hover); }
+.phone-menu-link[aria-current='page'] { background: var(--marker); color: var(--on-marker); }
+.phone-menu-chevron { flex: none; color: var(--slate); }
+.phone-menu-link[aria-current='page'] .phone-menu-chevron { color: var(--on-marker); }
+.phone-menu-settings { border-top: 1px solid var(--line); padding-top: 12px; }
+.phone-menu-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 12px; font-weight: 700; }
+.segmented { display: flex; border: 2px solid var(--ink); border-radius: var(--radius-control); overflow: hidden; }
+.segmented a { min-width: 44px; min-height: 36px; display: grid; place-items: center; text-decoration: none; color: var(--ink); font-size: var(--step--1); }
+.segmented a[aria-current='true'] { background: var(--ink); color: var(--paper); }
+
+/* ---- buttons on the pages ---------------------------------------------------------------------------------------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 10px 18px;
+  background: var(--marker); color: var(--on-marker);
+  border: 2px solid var(--on-marker); border-radius: var(--radius);
+  font: 700 1rem/1.2 var(--body); text-decoration: none; cursor: pointer;
+}
+.btn:hover { background: color-mix(in srgb, var(--marker) 80%, #1b1f2a); }
+.btn-quiet { background: transparent; color: var(--ink); border-color: var(--ink); }
+
+/* ---- page parts ------------------------------------------------------------------------------------------- */
+.page-head { padding: 36px 0 8px; }
+.page-head p { margin-top: 10px; max-width: 46rem; color: var(--slate); font-size: 1.15rem; }
+.crumbs { font-size: 0.875rem; color: var(--slate); margin-bottom: 8px; }
+.crumbs a { color: var(--slate); }
+section { padding: 32px 0; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+.section-head a { font-weight: 700; }
+.card { background: var(--paper); border-radius: var(--radius); padding: 20px; }
+
+/* make-a-meme form (GET to /app/, sign-in happens there) */
+.make { display: flex; gap: 10px; flex-wrap: wrap; }
+.make input[type='text'] {
+  flex: 1 1 260px; min-height: 48px; padding: 10px 14px;
+  font: inherit; color: var(--ink); background: var(--paper);
+  border: 2px solid var(--ink); border-radius: var(--radius);
+}
+.make input::placeholder { color: #8a91a0; }
+.make .btn { min-height: 48px; }
+.make-note { margin-top: 8px; font-size: 0.875rem; color: var(--slate); }
+
+/* ---- home ------------------------------------------------------------------------------------------------- */
+.hero { padding: 40px 0 24px; }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 40px; align-items: center; }
+.hero h1 { margin-bottom: 12px; }
+.hero h1 mark { background: var(--marker); color: var(--on-marker); padding: 0 0.15em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.hero .lead { font-size: 1.25rem; color: var(--slate); margin-bottom: 20px; max-width: 34rem; }
+.hero-image { border: 3px solid var(--ink); border-radius: 6px; background: var(--paper); transform: rotate(1.2deg); }
+@media (max-width: 760px) {
+  .hero { padding-top: 24px; }
+  .hero .wrap { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .hero-image { transform: none; max-width: min(420px, 100%); }
+}
+
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; counter-reset: step; }
+.steps li { list-style: none; background: var(--paper); border-radius: var(--radius); padding: 20px; position: relative; }
+.steps li::before {
+  counter-increment: step; content: counter(step);
+  display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin-bottom: 10px;
+  background: var(--marker); color: var(--on-marker); border: 2px solid var(--ink); border-radius: 50%;
+  font: 400 1.2rem/1 var(--display);
+}
+.steps h3 { margin-bottom: 6px; }
+.steps p { color: var(--slate); }
+ol.steps { padding: 0; margin: 0; }
+@media (max-width: 760px) { .steps { grid-template-columns: minmax(0, 1fr); } }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.chip {
+  min-height: 40px; padding: 6px 14px; border: 2px solid var(--ink); border-radius: 999px;
+  background: var(--paper); color: var(--ink); font: 700 0.95rem/1 var(--body); cursor: pointer;
+}
+.chip[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+
+/* ---- grids of memes and templates --------------------------------------------------------------------------- */
+.memes { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.memes figure { margin: 0; background: var(--paper); border-radius: var(--radius); padding: 8px; }
+.memes img { border-radius: 4px; width: 100%; }
+.memes figcaption { font-size: 0.875rem; color: var(--slate); padding: 8px 4px 2px; }
+.memes a { text-decoration: none; }
+
+.templates { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+.templates a {
+  display: flex; flex-direction: column; background: var(--paper); border-radius: var(--radius); padding: 8px;
+  text-decoration: none; border: 2px solid transparent;
+}
+.templates a:hover { border-color: var(--ink); }
+.templates .thumb { aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center; background: var(--fog); border-radius: 4px; overflow: hidden; }
+.templates .thumb img { max-height: 100%; object-fit: contain; }
+.templates span { padding: 8px 4px 2px; font-weight: 700; font-size: 0.95rem; line-height: 1.3; }
+.filter { margin: 8px 0 20px; max-width: 420px; }
+.filter input {
+  width: 100%; min-height: 46px; padding: 10px 14px; font: inherit; color: var(--ink);
+  background: var(--paper); border: 2px solid var(--ink); border-radius: var(--radius);
+}
+.empty { padding: 24px; text-align: center; color: var(--slate); }
+@media (max-width: 520px) {
+  .templates { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .memes { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- one template ------------------------------------------------------------------------------------------- */
+.template-top { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 32px; align-items: start; padding: 20px 0 8px; }
+.template-top .blank { background: var(--paper); border-radius: var(--radius); padding: 10px; }
+.template-top .blank a { display: inline-block; margin-top: 8px; font-size: 0.9rem; }
+.template-top h2 { font-size: 1.4rem; margin: 0 0 6px; }
+.template-top .usage { margin-bottom: 20px; }
+@media (max-width: 760px) { .template-top { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
+.related { display: flex; flex-wrap: wrap; gap: 8px; }
+.related a { padding: 6px 12px; border: 2px solid var(--ink); border-radius: 999px; text-decoration: none; font-weight: 700; font-size: 0.9rem; background: var(--paper); }
+
+/* sticky "Make this meme" bar on phones, once the form is off screen */
+.sticky-make { display: none; }
+@media (max-width: 760px) {
+  .sticky-make {
+    display: block; position: sticky; bottom: 0; z-index: 4; padding: 10px 16px;
+    background: var(--marker); border-top: 2px solid var(--ink);
+  }
+  .sticky-make a { display: block; text-align: center; background: var(--inverse); color: var(--marker); border-radius: 8px; padding: 12px; font-weight: 700; text-decoration: none; }
+}
+
+/* ---- prose pages (how it works, FAQ, about) ---------------------------------------------------------------- */
+.prose { max-width: 46rem; }
+.prose h2 { margin: 28px 0 10px; }
+.prose p + p { margin-top: 12px; }
+.prose ul { padding-left: 1.2em; }
+.faq details { background: var(--paper); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 10px; }
+.faq summary { cursor: pointer; font-weight: 700; }
+.faq details p { margin-top: 8px; color: var(--slate); }
+
+.gallery-item { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); gap: 32px; align-items: start; padding: 20px 0; }
+.gallery-item img { border-radius: 6px; background: var(--paper); }
+@media (max-width: 760px) { .gallery-item { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
+.pager { display: flex; justify-content: space-between; margin-top: 20px; }
+
+.cta-band { background: var(--marker); color: var(--on-marker); border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); padding: 36px 0; margin-top: 24px; }
+.cta-band h2 { margin-bottom: 14px; }
+.cta-band .make input[type='text'] { background: #fff; color: #1b1f2a; border-color: #1b1f2a; }
+.cta-band .btn { background: #1b1f2a; color: #ffd23f; border-color: #1b1f2a; }
+
+/* ---- footer: the web app's (memecreator-fe styles.css) -------------------------------------------------------- */
+.site-footer { margin-top: 64px; background: var(--inverse); color: var(--on-inverse); }
+.cta-band + .site-footer { margin-top: 0; }
+.site-footer-inner {
+  max-width: 1120px; margin: 0 auto; padding: 28px 24px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px;
+}
+.footer-brand { margin: 0; display: grid; gap: 2px; }
+.footer-brand .logo { color: var(--on-inverse); }
+.footer-tagline { color: color-mix(in srgb, var(--on-inverse) 70%, transparent); font-size: var(--step--1); }
+.footer-links { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: var(--step--1); }
+.footer-links a { color: var(--on-inverse); text-underline-offset: 3px; }
+.social { display: flex; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.social a {
+  display: grid; place-items: center; width: 44px; height: 44px;
+  border: 1px solid color-mix(in srgb, var(--on-inverse) 35%, transparent); border-radius: 50%; color: var(--on-inverse);
+}
+.social a:hover { background: var(--marker); border-color: var(--marker); color: var(--on-marker); }
+.site-footer :focus-visible { outline-color: var(--marker); }
+
+/* ---- admin -------------------------------------------------------------------------------------------------- */
+.admin table { width: 100%; border-collapse: collapse; background: var(--paper); }
+.admin td, .admin th { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; font-size: 0.9rem; }
+.admin img { width: 160px; }
+.admin form.inline { display: inline; }
+.admin button { font: inherit; padding: 6px 10px; border-radius: 8px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer; }
+.admin .grid-form { display: grid; gap: 10px; max-width: 640px; }
+.admin .grid-form input, .admin .grid-form select, .admin .grid-form textarea { font: inherit; padding: 8px 10px; border: 2px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); }
+.notice { padding: 12px 16px; border-radius: var(--radius); background: var(--paper); border: 2px solid var(--ink); margin: 16px 0; }
+.notice-error { border-color: #b3261e; }
+
+/* Footer on phones: everything centered, one block under the other (the web app has the same rule) */
+@media (max-width: 720px) {
+  .site-footer-inner {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 20px;
+  }
+
+  .footer-brand {
+    justify-items: center;
+  }
+
+  .footer-links {
+    justify-content: center;
+  }
+
+  .social {
+    justify-content: center;
+  }
+}

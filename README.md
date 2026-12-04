@@ -340,11 +340,12 @@ mvn spring-boot:run
 # terminal 2: front end on 5173, in the memecreator-fe repository
 cd ../memecreator-fe
 npm install        # first time only
-npm run dev        # open http://localhost:5173
+npm run dev        # open http://localhost:5173 (public site), the app is http://localhost:5173/app/
 ```
 
-The dev server forwards `/api`, `/oauth2`, `/login`, `/generated` and `/s/` (shared memes) to the backend, so the browser sees one site
-and the provider redirects back to port 5173. Open the app at `http://localhost:5173`, not 8081.
+The app is served under `/app/` (Vite `base`); the dev server forwards every other path to the backend (the public
+website, `/api`, `/oauth2`, `/login`, `/generated`, `/s/`...), so the browser sees one site and the provider redirects
+back to port 5173. Open `http://localhost:5173`, not 8081.
 
 ### 3. What the backend adds
 
@@ -354,13 +355,16 @@ and the provider redirects back to port 5173. Open the app at `http://localhost:
 | `GET /api/web/providers` | public: sign-in options and whether each has credentials |
 | `GET /api/web/me` | the signed-in user (401 when signed out) |
 | `POST /api/web/memes` `{"topic": "...", "language": "Italian", "template": "01"}` | 6 memes (AI picks templates, or all on the optional `template`); one prompt of the daily allowance (429 `DAILY_LIMIT` when used up), 429 after `meme.web.max-sets-per-hour`; 403 `TERMS_NOT_ACCEPTED` until the current terms are accepted; 503 `AI_UNAVAILABLE` when the AI gateway fails |
-| `GET /api/web/memes/requests/{id}` | The set a `POST /api/web/memes` or `/photo-memes` made when it carried the `X-Meme-Request: {id}` header, for a page that lost the answer (a phone that switched apps, a reloaded tab). Never makes or counts a set. Waits up to 20 s while it's still being made, then 202 `{"status": "RUNNING"}`; 404 when the request never arrived, failed (not counted) or is over 30 minutes old. Sending the same POST again with the same id also returns that set instead of a new one |
+| `POST /api/web/memes` or `/photo-memes` with `Prefer: respond-async` | the same, made in the background (what the web app does): the limits are checked at once (429s come straight back), then 202 with the request `{requestId, status, kind, topic, step, done, total, version, alreadyRunning}`. One set at a time per account: while one is being made, the answer is that one (`alreadyRunning: true`), not a second set and prompt. 503 `BUSY` when `meme.web.jobs.queue-capacity` sets are already waiting. Without the header the request waits for the set (up to `meme.web.jobs.max-wait`), as before |
+| `GET /api/web/memes/requests/{id}?since={version}` | The request with this `X-Meme-Request` id (or the `requestId` the POST answered). 200 with the set when done; 202 with its progress while it's made (`step` QUEUED / WRITING / DRAWING / SAVING, `done` of `total`); the error it failed with (e.g. 503 `AI_UNAVAILABLE`, 503 `RESTARTED` when a restart cut it off; a failed set never counts); 404 when the request never arrived or is over a day old. Never makes or counts a set. Waits up to 20 s for news: with `since` until anything changes, without it until the set is done. Sending the same POST again with the same id also returns that request |
+| `GET /api/web/memes/active` | for a page that just opened: the set this account is making (another tab, a reload, another device), or one that finished in the last 30 minutes while no page was open (status DONE with the memes; then marked as shown). 204 when there is none |
 | `GET /api/web/plan` | the plan (FREE/PREMIUM), today's prompts used and left, when they reset, and `upgradeAvailable: false` while Premium can't be bought |
 | `GET /api/web/legal` | public: current terms version and the URLs of the legal pages |
 | `POST /api/web/terms/accept` `{"version": "2026-11-22"}` | records that the user accepted this version (409 if it is no longer current) |
 | `DELETE /api/web/account` `{"confirm": "DELETE"}` | deletes the account, its sign-in links and its memes, then signs out (204) |
 | `GET/POST /api/web/favorites`, `DELETE /api/web/favorites/{id}` | the heart: favorites shown on the profile page |
-| `POST /api/web/shares` `{"url": "/generated/..."}` | public link for one of your memes: `/s/<token>` (page with preview tags) and `/s/<token>.jpg` |
+| `POST /api/web/shares` `{"url": "/generated/..."}` | public link for one of your memes: `/s/<token>` (page with preview tags, not indexed) and `/s/<token>.jpg` |
+| `PUT /api/web/shares/{token}/gallery` `{"inGallery": true}` | asks to show a shared meme in the public gallery (it appears once an admin approves it at `/admin/site`); `false` takes it out at once |
 | `GET/POST /api/web/api-keys`, `DELETE /api/web/api-keys/{id}` | personal API keys (the full key is returned once) and today's API usage |
 | `POST /api/web/photo-memes` (multipart: `image`, optional `topic`, `language`) | 6 memes from the user's own photo; without a topic the AI decides what's funny. Counts toward the hourly limit; the upload is kept only while one of its memes is a favorite (see "How long memes are kept"), never used as a template |
 | `GET /api/web/templates`, `GET /api/web/templates/{id}/image` | the templates page: every template, blank, to view and download |
@@ -370,17 +374,46 @@ and the provider redirects back to port 5173. Open the app at `http://localhost:
 | `POST /api/web/edits` `{"url", "texts": [...]}` | saves the new words as a new version (`<name>-v2.jpg`, ...); the AI's original is kept. Sending the AI's words back returns the original (60 per hour) |
 | `POST /api/web/logout` | signs out (204) |
 
+### Background meme sets and timings
+
+The web app's sets are made in the background (`MemeSetRequests`): a few workers (`meme.web.jobs.workers`, default 3)
+make them while the page shows the progress. Each request is a row in `meme_job` (kept `meme.web.jobs.keep-for`, 24 h),
+and every set logs one line saying where the time went:
+
+```
+Timing web topic set 3f1c… "monday meetings": total 19.84 s | queued 0.00 s, shortlist 0.01 s, ai 17.92 s, parse 0.00 s,
+  render 1.41 s (6x, max 0.31 s), save 0.05 s | AI: auto/caption -> gemini/gemini-3.8-flash 17.92 s, tokens 2410 in / 812 out (540 reasoning)
+```
+
+`-> model` is the model aiproxy actually used, `after N attempts` appears when it failed over (when the gateway sends
+its routing trace), `failed (HTTP 503)` marks a call that got no answer, and `reasoning` is the thinking tokens when the
+provider reports them. Sets made through the API, the dev endpoints or the face feature log the same line. To see a day
+of sets at once, in IntelliJ's database window (H2 file, `AUTO_SERVER`):
+
+```sql
+select kind, status, error_code, queued_ms, ai_ms, total_ms, ai_model, timings
+from meme_job order by created_at desc;
+
+select ai_model, count(*), avg(ai_ms), max(ai_ms), avg(total_ms) from meme_job where status = 'DONE' group by ai_model;
+```
+
+A restart while sets are being made: they can't finish, so at the next start they become FAILED `RESTARTED` (never
+counted) and a page waiting for one tells the person to try again.
+
+
 `/api/web/**` needs a signed-in user and a CSRF token (the app sends the `XSRF-TOKEN` cookie back as
 `X-XSRF-TOKEN`). The other APIs need an API key or an admin sign-in — see "Security".
 
 ### 4. Production
 
-`npm run build` in `memecreator-fe` writes the static site to its `dist` folder. Serve it from a web server that forwards the same
-paths to Spring Boot, keeps the `Host` header and sets `X-Forwarded-Proto`, e.g. nginx:
+`npm run build` in `memecreator-fe` writes the app to its `dist` folder (built for `/app/`). The deploy folder's
+Caddyfile serves it under `/app/`, the legal pages from it at the root, and forwards everything else to Spring Boot
+(the public website included), keeping the `Host` header and setting `X-Forwarded-Proto`. With nginx instead:
 
 ```nginx
-location / { root /srv/memecreator/dist; try_files $uri /index.html; }
-location ~ ^/(api|oauth2|login|generated|s)/ {
+location /app/ { alias /srv/memecreator-fe/dist/; try_files $uri /app/index.html; }
+location ~ ^/(terms|privacy|data-deletion)\.html$|^/legal\.css$ { root /srv/memecreator-fe/dist; }
+location / {
     proxy_pass http://127.0.0.1:8081;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Proto $scheme;
@@ -403,8 +436,9 @@ The site lives at **https://memesforlaughs.com**. When it goes online:
   of the Gmail account.
 
 **Watermark:** every generated meme gets `memesforlaughs.com` in a corner that has no caption (bottom-right first),
-as white text on a translucent dark pill. When every corner has a caption (classic top + bottom text) a thin dark
-strip with the name is added under the picture instead, so captions are never covered. Uploaded photos are never
+as white text on a translucent dark pill. When no corner is free at the normal size, a smaller pill (down to 70%) is
+tried, so busy templates such as Gru's Plan still get one. Only when even that would touch a caption (classic top +
+bottom text) is a thin dark strip with the name added under the picture, so captions are never covered. Uploaded photos are never
 marked. Settings: `meme.watermark.enabled` / `meme.watermark.text`.
 
 ### 5. Daily prompts, Premium and AI errors
@@ -492,6 +526,45 @@ marked. Settings: `meme.watermark.enabled` / `meme.watermark.text`.
   links, API keys and the list of meme folders it made; those folders are then deleted from `meme.output-dir`. Email sign-ups never confirmed are
   deleted after `meme.accounts.unconfirmed-ttl` (7 days) by the nightly clean-up.
 
+## Public website
+
+`/` and the pages below it are the public, indexed website, rendered by Spring Boot (Thymeleaf,
+`src/main/resources/templates/site`, texts in `messages.properties` / `messages_it.properties`). The meme generator
+itself is the React app at `/app/`, signed-in only: every "Make memes" button and topic box on the public pages is a
+plain link or GET form to `/app/?topic=...&template=...&lang=...`, which asks to sign in first and then fills the
+generator in. Nothing on the public side calls the AI.
+
+| English | Italian | |
+|---|---|---|
+| `/` | `/it/` | home: hero, demo buttons, how it works, examples, popular templates, gallery, FAQ |
+| `/meme-templates` | `/it/template-meme` | every template, with a search box |
+| `/meme-templates/{slug}` | `/it/template-meme/{slug}` | one template: blank image + download, how it's used, "Make this meme", examples, gallery memes, related templates |
+| `/gallery`, `/gallery/{token}` | `/it/galleria`, `/it/galleria/{token}` | memes people chose to show in the gallery, once approved |
+| `/how-it-works`, `/faq`, `/about` | `/it/come-funziona`, `/it/faq`, `/it/chi-siamo` | text pages (the FAQ has FAQPage structured data) |
+| `/sitemap.xml`, `/robots.txt` | | every page in both languages with hreflang links; the app, APIs and admin pages are disallowed |
+
+- **SEO:** each page has its own title, description, canonical URL, `hreflang` links (en, it, x-default), Open Graph
+  and X card tags and JSON-LD (WebApplication, BreadcrumbList, FAQPage, ImageObject). Canonical and sitemap URLs use
+  `meme.accounts.public-url`. The app (`/app/`) and share links (`/s/...`) are `noindex`.
+- **Caching:** the public pages are sent without cookies or session (their own security filter chain) and with
+  `Cache-Control: public, max-age=600` (`meme.site.page-cache`). To let Cloudflare cache them, add a Cache Rule
+  "Eligible for cache" for the hostname, excluding `/app*`, `/api*`, `/admin*`, `/login*`, `/oauth2*`, `/generated*`
+  and `/s/*`. Stylesheets get a content hash in their name, so a change shows at once.
+- **Admin page `/admin/site`** (admins only; sign in, then open it):
+  - *Gallery:* memes whose owner ticked "Show in the public gallery" in the share menu wait here; approve or refuse.
+  - *Example memes:* make a few memes about a topic (optionally on one template) with the normal generator; they are
+    copied to `meme.site.examples-dir` (never cleaned up) and stay hidden until published. Give them a *demo button*
+    name to show them on the home page under that button ("Monday morning", "Coffee"...; 3-6 memes per button).
+  - *Template page texts:* optional title, description and "How people use it" per template and language. Without
+    them English pages use the template's `usage` from `template-layouts.yml`.
+- **Old addresses:** `/profile`, `/premium`, `/contact` redirect to `/app/...`, `/templates` to `/meme-templates`, and
+  `/?verify=` / `/?reset=` links from emails sent before the move to `/app/?...`.
+- **Images:** the home page memes are in `src/main/resources/static/img/home`. The famous templates on them (and on
+  the template pages) belong to their owners; check with whoever reviews the Terms before launch.
+- **After launch:** add the site to Google Search Console and Bing Webmaster Tools and submit
+  `https://memesforlaughs.com/sitemap.xml`. Wait until it runs on the server (not the laptop tunnel): pages that
+  are often unreachable rank worse.
+
 ## Security
 
 Two ways in, to the same endpoints:
@@ -534,7 +607,8 @@ Give the key to the client as a secret — footballmeme reads it from the `MEMEC
 variable. Never put keys in code, git or URLs, and use HTTPS once memecreator runs on another machine.
 
 **Swagger:** "Authorize" → paste an ADMIN key. Signed in as admin in the browser works too.
-The old test page at `/` is admin-only now and its buttons don't send CSRF tokens; use the React app or Swagger.
+The old test page is at `/dev-index.html` (admin-only; `/` is the public website now) and its buttons don't send
+CSRF tokens; use the React app or Swagger.
 
 ## More templates (template harvest)
 

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${meta.lang().code()}" lang="en">
+<head th:replace="~{site/fragments :: head}"></head>
+<body>
+<header th:replace="~{site/fragments :: header}"></header>
+
+<main id="main">
+    <section class="hero">
+        <div class="wrap">
+            <div>
+                <h1><span th:text="#{home.h1.before}">AI meme</span> <mark th:text="#{home.h1.marked}">generator</mark></h1>
+                <p class="lead" th:text="#{home.lead}">Type one word, get six memes.</p>
+                <form th:replace="~{site/fragments :: make(null, #{make.label}, 'topic-hero')}"></form>
+                <p class="make-note" th:text="#{make.note}">Free · sign in with Google, Facebook or email</p>
+            </div>
+            <picture>
+                <source srcset="/img/home/drake-ai-meme-generator.webp" type="image/webp">
+                <img class="hero-image" src="/img/home/drake-ai-meme-generator.jpg" width="1200" height="1200"
+                     th:alt="#{home.heroAlt}" alt="" fetchpriority="high">
+            </picture>
+        </div>
+    </section>
+
+    <section th:unless="${#lists.isEmpty(demo)}" data-demo>
+        <div class="wrap">
+            <div class="section-head"><h2 th:text="#{home.demo.title}">See what it makes</h2></div>
+            <p class="muted" th:text="#{home.demo.pick}">Pick a topic:</p>
+            <div class="chips">
+                <button th:each="set, it : ${demo}" type="button" class="chip" th:data-demo-topic="${set.topic()}"
+                        th:aria-pressed="${it.first}" th:text="${set.topic()}">Monday</button>
+            </div>
+            <div th:each="set, it : ${demo}" class="memes" th:data-demo-set="${set.topic()}" th:hidden="${!it.first}">
+                <figure th:each="e : ${set.memes()}">
+                    <img th:src="${e.imageUrl}" th:alt="${e.alt}" loading="lazy" alt="">
+                </figure>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <div class="wrap">
+            <div class="section-head"><h2 th:text="#{home.how.title}">How it works</h2>
+                <a th:href="${meta.href('HOW_IT_WORKS')}" th:text="#{home.how.more}">More details</a></div>
+            <ol class="steps">
+                <li><h3 th:text="#{home.step1.title}">Type a topic</h3><p th:text="#{home.step1.text}"></p></li>
+                <li><h3 th:text="#{home.step2.title}">The AI gets creative</h3><p th:text="#{home.step2.text}"></p></li>
+                <li><h3 th:text="#{home.step3.title}">Share the best ones</h3><p th:text="#{home.step3.text}"></p></li>
+            </ol>
+        </div>
+    </section>
+
+    <section>
+        <div class="wrap">
+            <div class="section-head"><h2 th:text="#{home.examples.title}">Made with Memes for Laughs</h2></div>
+            <div class="memes">
+                <figure>
+                    <picture>
+                        <source srcset="/img/home/distracted-boyfriend-ai-meme-generator.webp" type="image/webp">
+                        <img src="/img/home/distracted-boyfriend-ai-meme-generator.jpg" width="1200" height="800"
+                             th:alt="#{home.example1.alt}" alt="" loading="lazy">
+                    </picture>
+                </figure>
+                <figure>
+                    <picture>
+                        <source srcset="/img/home/gru-plan-ai-meme-generator.webp" type="image/webp">
+                        <img src="/img/home/gru-plan-ai-meme-generator.jpg" width="700" height="448"
+                             th:alt="#{home.example2.alt}" alt="" loading="lazy">
+                    </picture>
+                </figure>
+                <figure th:each="e : ${examples}">
+                    <img th:src="${e.imageUrl}" th:alt="${e.alt}" loading="lazy" alt="">
+                </figure>
+            </div>
+        </div>
+    </section>
+
+    <section th:unless="${#lists.isEmpty(templates)}">
+        <div class="wrap">
+            <div class="section-head"><h2 th:text="#{home.templates.title}">Popular meme templates</h2>
+                <a th:href="${meta.href('TEMPLATES')}" th:text="#{home.templates.all}">All templates</a></div>
+            <div class="templates">
+                <a th:each="t : ${templates}" th:href="${meta.href('TEMPLATES', t.slug())}">
+                    <span class="thumb"><img th:src="${t.imageUrl()}" th:alt="#{template.blankAlt(${t.name()})}"
+                                             loading="lazy" alt=""></span>
+                    <span th:text="${t.name()}">Drake Hotline Bling</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <section th:unless="${#lists.isEmpty(gallery)}">
+        <div class="wrap">
+            <div class="section-head"><h2 th:text="#{home.gallery.title}">From the gallery</h2>
+                <a th:href="${meta.href('GALLERY')}" th:text="#{home.gallery.all}">See the gallery</a></div>
+            <div class="memes">
+                <a th:each="g : ${gallery}" th:href="${meta.href('GALLERY', g.token())}">
+                    <figure><img th:src="${g.imageUrl()}" th:alt="${g.alt()}" loading="lazy" alt=""></figure>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <div class="wrap">
+            <div class="prose faq">
+                <div class="section-head"><h2 th:text="#{home.faq.title}">Questions</h2>
+                    <a th:href="${meta.href('FAQ')}" th:text="#{home.faq.all}">All questions</a></div>
+                <details th:each="q : ${faq}">
+                    <summary th:text="${q.question()}">Is it free?</summary>
+                    <p th:text="${q.answer()}">Yes.</p>
+                </details>
+            </div>
+        </div>
+    </section>
+</main>
+
+<section class="cta-band">
+    <div class="wrap">
+        <h2 th:text="#{home.cta.title}">Your turn</h2>
+        <form th:replace="~{site/fragments :: make(null, #{make.label}, 'topic-bottom')}"></form>
+    </div>
+</section>
+<footer th:replace="~{site/fragments :: footer}"></footer>
+</body>
+</html>

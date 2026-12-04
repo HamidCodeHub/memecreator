@@ -1,5 +1,8 @@
-# Caddy inside the stack: serves the React app and forwards backend paths to memecreator.
-# HTTPS ends at Cloudflare; cloudflared reaches Caddy over the private Docker network on port 80.
+# Caddy inside the stack. HTTPS ends at Cloudflare; cloudflared reaches Caddy over the private Docker network on port 80.
+#   /app/...         the React web app (memecreator-fe), signed-in meme making
+#   /terms.html ...  the legal pages, also from memecreator-fe (public/)
+#   everything else  memecreator: the public website (/, /meme-templates, /gallery, /it/..., sitemap), the APIs,
+#                    Google/Facebook sign-in, share links (/s/...), images
 {
 	auto_https off
 	admin off
@@ -11,19 +14,29 @@
 :80 {
 	encode zstd gzip
 
-	# Same paths the Vite dev server forwards (memecreator-fe/vite.config.ts)
-	@backend path /api/* /oauth2/* /login /login/* /generated/* /s/*
-	handle @backend {
-		reverse_proxy memecreator:8081
-	}
-
-	handle {
+	# The web app. Vite builds it with base /app/: its files sit at the root of /srv, its URLs start with /app/.
+	redir /app /app/ 308
+	handle_path /app/* {
 		root * /srv
 		@assets path /assets/*
 		header @assets Cache-Control "public, max-age=31536000, immutable"
-		@pages path / /index.html
-		header @pages Cache-Control "no-cache"
+		@html not path /assets/*
+		header @html Cache-Control "no-cache"
+		header @html X-Robots-Tag "noindex"
 		try_files {path} /index.html
 		file_server
+	}
+
+	# Legal pages (Meta's app settings point at /data-deletion.html): from the front end's public/ folder
+	@legal path /terms.html /privacy.html /data-deletion.html /legal.css
+	handle @legal {
+		root * /srv
+		header Cache-Control "public, max-age=3600"
+		file_server
+	}
+
+	# Everything else: Spring Boot
+	handle {
+		reverse_proxy memecreator:8081
 	}
 }

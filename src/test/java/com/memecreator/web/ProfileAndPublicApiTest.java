@@ -4,6 +4,7 @@ import com.memecreator.account.AccountProperties;
 import com.memecreator.account.AccountService;
 import com.memecreator.account.ApiQuota;
 import com.memecreator.account.MemeLibrary;
+import com.memecreator.account.SharedMeme;
 import com.memecreator.account.MemeSet;
 import com.memecreator.account.UserAccount;
 import com.memecreator.account.UserApiKeyService;
@@ -49,6 +50,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -110,6 +112,27 @@ class ProfileAndPublicApiTest {
         mvc.perform(post("/api/web/favorites").with(signedIn(7, "USER")).with(sessionCookie()).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void askingForTheGalleryNeedsTheOwnerAndTheCsrfToken() throws Exception {
+        String body = "{\"inGallery\": true}";
+        SharedMeme share = mock(SharedMeme.class);
+        when(share.getToken()).thenReturn("tok12345");
+        when(share.isInGallery()).thenReturn(true);
+        when(library.setInGallery(7L, "tok12345", true)).thenReturn(share);
+
+        mvc.perform(put("/api/web/shares/tok12345/gallery").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/web/shares/tok12345/gallery").with(signedIn(7, "USER")).with(sessionCookie())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden()); // no CSRF token
+        mvc.perform(put("/api/web/shares/tok12345/gallery").with(signedIn(7, "USER")).with(sessionCookie())
+                        .with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.inGallery").value(true))
+                .andExpect(jsonPath("$.approved").value(false))
+                .andExpect(jsonPath("$.pageUrl").value(org.hamcrest.Matchers.endsWith("/s/tok12345")));
     }
 
     @Test

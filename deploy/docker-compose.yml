@@ -62,7 +62,7 @@ services:
     volumes:
       - ./memecreator.yml:/app/config/application.yml:ro
       - /data/memecreator:/data
-    mem_limit: 4g
+    mem_limit: ${MEMECREATOR_MEM_LIMIT:-3g}   # the 1 OCPU / 6 GB Oracle server: whole stack ~5 GB
 
   web:
     build:

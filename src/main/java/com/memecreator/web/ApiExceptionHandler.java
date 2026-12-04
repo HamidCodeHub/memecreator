@@ -103,6 +103,29 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 .body(pd);
     }
 
+    /** A web meme set made in the background failed (it didn't count): the same answer the page would have got. */
+    @ExceptionHandler(MemeSetRequests.JobFailedException.class)
+    ResponseEntity<ProblemDetail> jobFailed(MemeSetRequests.JobFailedException e) {
+        return failed(e.failure());
+    }
+
+    /** Too many web meme sets are waiting for a worker (meme.web.jobs.queue-capacity). */
+    @ExceptionHandler(MemeSetRequests.BusyException.class)
+    ResponseEntity<ProblemDetail> busy(MemeSetRequests.BusyException e) {
+        return failed(new MemeSetRequests.Failure(HttpStatus.SERVICE_UNAVAILABLE, "BUSY", "Busy", e.getMessage()));
+    }
+
+    /** How a failed background set is reported: its status, a code for the page, Retry-After on a 503. */
+    static ResponseEntity<ProblemDetail> failed(MemeSetRequests.Failure f) {
+        ProblemDetail pd = problem(f.status(), f.title(), f.message());
+        pd.setProperty("code", f.code());
+        ResponseEntity.BodyBuilder answer = ResponseEntity.status(f.status());
+        if (f.status() == HttpStatus.SERVICE_UNAVAILABLE) {
+            answer.header(HttpHeaders.RETRY_AFTER, "AI_UNAVAILABLE".equals(f.code()) ? "60" : "30");
+        }
+        return answer.body(pd);
+    }
+
     @ExceptionHandler(IllegalStateException.class)
     ProblemDetail illegalState(IllegalStateException e) {
         log.error("Server misconfiguration", e);

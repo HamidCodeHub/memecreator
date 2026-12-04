@@ -29,6 +29,14 @@ public class SharedMeme {
     @Column(name = "created_at")
     private Instant createdAt;
 
+    /** The owner asked to show it in the public gallery (memesforlaughs.com/gallery). */
+    @Column(name = "in_gallery")
+    private boolean inGallery;
+
+    /** When an admin approved it for the gallery; null = waiting (or never asked). */
+    @Column(name = "approved_at")
+    private Instant approvedAt;
+
     protected SharedMeme() {
     }
 
@@ -69,5 +77,36 @@ public class SharedMeme {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public boolean isInGallery() {
+        return inGallery;
+    }
+
+    public Instant getApprovedAt() {
+        return approvedAt;
+    }
+
+    /** Shown in the public gallery: the owner asked for it and an admin approved it. */
+    public boolean isInPublicGallery() {
+        return inGallery && approvedAt != null;
+    }
+
+    /** The owner's choice. Taking it out also drops the approval, so asking again needs a new one. */
+    public void setInGallery(boolean inGallery) {
+        this.inGallery = inGallery;
+        if (!inGallery) {
+            this.approvedAt = null;
+        }
+    }
+
+    /** An admin's decision: approved (now) or refused (taken out of the gallery). */
+    public void moderate(boolean approved, Instant now) {
+        if (approved) {
+            this.approvedAt = now;
+        } else {
+            this.inGallery = false;
+            this.approvedAt = null;
+        }
     }
 }

@@ -6,6 +6,8 @@ import com.memecreator.config.MemeProperties;
 import com.memecreator.render.MemeRenderer;
 import com.memecreator.render.Watermarker;
 import com.memecreator.template.TextBox;
+import com.memecreator.trace.GenerationTrace;
+import com.memecreator.trace.GenerationTrace.Step;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -55,11 +57,25 @@ public class PhotoMemeService {
     }
 
     public PhotoMemeBatch create(byte[] image, String topic, String language, int count, Elaboration elaboration) {
-        String lang = language == null || language.isBlank() ? props.defaultLanguage() : language.strip();
         String cleanTopic = topic == null || topic.isBlank() ? null : topic.strip();
+        try (GenerationTrace trace = GenerationTrace.open("photo set" + (cleanTopic == null ? "" : " for \""
+                + cleanTopic + "\"")).logTo(log)) {
+            try {
+                return create(trace, image, cleanTopic, language, count, elaboration);
+            } catch (RuntimeException e) {
+                trace.fail(e);
+                throw e;
+            }
+        }
+    }
+
+    private PhotoMemeBatch create(GenerationTrace trace, byte[] image, String cleanTopic, String language, int count,
+                                  Elaboration elaboration) {
+        String lang = language == null || language.isBlank() ? props.defaultLanguage() : language.strip();
         Elaboration level = elaboration == null ? Elaboration.NORMAL : elaboration;
 
-        ImagePreparer.PreparedImage prepared = preparer.prepare(image);
+        trace.step(Step.WRITING, 0, count);
+        ImagePreparer.PreparedImage prepared = trace.time("prepare photo", () -> preparer.prepare(image));
         PhotoCaptionWriter.Result result = writer.write(prepared.aiDataUri(), cleanTopic, lang, count, level);
         PhotoPlan plan = result.plan();
 
@@ -67,7 +83,8 @@ public class PhotoMemeService {
                 + (cleanTopic == null ? "" : "_" + slug(cleanTopic));
         Path dir = Path.of(props.outputDir()).resolve(folder).toAbsolutePath();
         List<PhotoMeme> memes = new ArrayList<>();
-        List<KeepClearArea> keepClear = new ArrayList<>(faces.heads(prepared.forRendering()));
+        List<KeepClearArea> keepClear = new ArrayList<>(trace.time("find faces",
+                () -> faces.heads(prepared.forRendering())));
         keepClear.addAll(plan.keepClear());
         log.debug("Keep clear on the photo: {}", keepClear);
         try {
@@ -75,12 +92,16 @@ public class PhotoMemeService {
             Files.createDirectories(dir);
             mapper.writeValue(dir.resolve(KEEP_CLEAR_FILE).toFile(), keepClear);
             List<PhotoPlan.Caption> captions = plan.captions().subList(0, Math.min(count, plan.captions().size()));
+            trace.step(Step.DRAWING, 0, captions.size());
             for (int i = 0; i < captions.size(); i++) {
                 PhotoPlan.Caption c = captions.get(i);
                 String file = "%02d_%s.jpg".formatted(i + 1, c.style().name().toLowerCase().replace('_', '-'));
                 Path target = dir.resolve(file);
+                long start = System.nanoTime();
                 renderer.write(draw(prepared.forRendering(), c, keepClear), target);
+                trace.addMillis("render", (System.nanoTime() - start) / 1_000_000L);
                 memes.add(new PhotoMeme(c.style(), c.texts(), "/generated/" + folder + "/" + file, target.toString()));
+                trace.step(Step.DRAWING, i + 1, captions.size());
             }
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to save photo memes in " + dir, e);

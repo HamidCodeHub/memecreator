@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${meta.lang().code()}" lang="en">
+<head th:replace="~{site/fragments :: head}"></head>
+<body>
+<header th:replace="~{site/fragments :: header}"></header>
+
+<main id="main" class="wrap">
+    <div class="page-head">
+        <nav class="crumbs" aria-label="Breadcrumb"><a th:href="${meta.href('HOME')}" th:text="#{nav.home}">Home</a> &rsaquo;
+            <span th:text="#{templates.heading}">Meme templates</span></nav>
+        <h1 th:text="#{templates.heading}">Meme templates</h1>
+        <p th:text="#{templates.lead}">Popular meme templates, blank and ready.</p>
+    </div>
+    <div class="filter">
+        <label class="sr-only" for="filter" th:text="#{templates.filter}">Search templates</label>
+        <input id="filter" type="search" data-filter th:placeholder="#{templates.filterPlaceholder}" autocomplete="off">
+    </div>
+    <div class="templates">
+        <a th:each="t : ${templates}" th:href="${meta.href('TEMPLATES', t.slug())}"
+           th:data-name="${#strings.toLowerCase(t.name())}">
+            <span class="thumb"><img th:src="${t.imageUrl()}" th:alt="#{template.blankAlt(${t.name()})}" loading="lazy"
+                                     alt=""></span>
+            <span th:text="${t.name()}">Drake Hotline Bling</span>
+        </a>
+    </div>
+    <p class="empty" data-filter-empty hidden th:text="#{templates.none}">No template matches that.</p>
+</main>
+
+<footer th:replace="~{site/fragments :: footer}"></footer>
+</body>
+</html>

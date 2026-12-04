@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${meta.lang().code()}" lang="en">
+<head th:replace="~{site/fragments :: head}"></head>
+<body>
+<header th:replace="~{site/fragments :: header}"></header>
+
+<main id="main" class="wrap">
+    <div class="page-head">
+        <nav class="crumbs" aria-label="Breadcrumb"><a th:href="${meta.href('HOME')}" th:text="#{nav.home}">Home</a> &rsaquo;
+            <a th:href="${meta.href('TEMPLATES')}" th:text="#{templates.heading}">Meme templates</a> &rsaquo;
+            <span th:text="${template.name()}">Drake Hotline Bling</span></nav>
+        <h1 th:text="${heading}">Drake Hotline Bling meme template</h1>
+    </div>
+
+    <div class="template-top">
+        <div class="blank">
+            <img th:src="${template.imageUrl()}" th:alt="#{template.blankAlt(${template.name()})}" alt="">
+            <a th:href="${template.imageUrl()}" download th:text="#{template.download}">Download the blank template</a>
+        </div>
+        <div>
+            <div class="usage" th:if="${intro}">
+                <h2 th:text="#{template.usage}">How people use it</h2>
+                <p th:text="${intro}">Rejecting one option and happily picking another.</p>
+            </div>
+            <p class="muted" style="margin-bottom:12px" th:text="#{template.makeIntro(${template.name()})}">Type a topic</p>
+            <form th:replace="~{site/fragments :: make(${template.id()}, #{make.topicFor(${template.name()})}, 'topic-template')}"></form>
+            <p class="make-note" th:text="#{make.note}">Free · sign in with Google</p>
+        </div>
+    </div>
+
+    <section th:unless="${#lists.isEmpty(examples)}">
+        <div class="section-head"><h2 th:text="#{template.examples}">Examples made with this template</h2></div>
+        <div class="memes">
+            <figure th:each="e : ${examples}"><img th:src="${e.imageUrl}" th:alt="${e.alt}" loading="lazy" alt="">
+            </figure>
+        </div>
+    </section>
+
+    <section th:unless="${#lists.isEmpty(gallery)}">
+        <div class="section-head"><h2 th:text="#{template.gallery}">From the gallery</h2></div>
+        <div class="memes">
+            <a th:each="g : ${gallery}" th:href="${meta.href('GALLERY', g.token())}">
+                <figure><img th:src="${g.imageUrl()}" th:alt="${g.alt()}" loading="lazy" alt=""></figure>
+            </a>
+        </div>
+    </section>
+
+    <section th:unless="${#lists.isEmpty(related)}">
+        <div class="section-head"><h2 th:text="#{template.related}">Related templates</h2></div>
+        <div class="related">
+            <a th:each="r : ${related}" th:href="${meta.href('TEMPLATES', r.slug())}" th:text="${r.name()}">Two Buttons</a>
+        </div>
+    </section>
+</main>
+
+<div class="sticky-make" data-sticky-for="topic-template" hidden><a href="#topic-template" th:text="#{make.thisMeme}">Make this meme</a></div>
+<footer th:replace="~{site/fragments :: footer}"></footer>
+</body>
+</html>

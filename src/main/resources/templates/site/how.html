@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${meta.lang().code()}" lang="en">
+<head th:replace="~{site/fragments :: head}"></head>
+<body>
+<header th:replace="~{site/fragments :: header}"></header>
+
+<main id="main" class="wrap">
+    <div class="page-head">
+        <h1 th:text="#{nav.how}">How it works</h1>
+        <p th:text="#{how.lead}">From one word to six memes in a few seconds.</p>
+    </div>
+    <div class="prose">
+        <h2 th:text="#{how.topic.title}">1. Type a topic</h2>
+        <p th:text="#{how.topic.text}"></p>
+        <h2 th:text="#{how.ai.title}">2. The AI picks templates</h2>
+        <p th:text="#{how.ai.text}"></p>
+        <h2 th:text="#{how.yours.title}">3. Make them yours</h2>
+        <p th:text="#{how.yours.text}"></p>
+        <h2 th:text="#{how.photo.title}">Memes from your own photo</h2>
+        <p th:text="#{how.photo.text}"></p>
+        <h2 th:text="#{how.languages.title}">Languages</h2>
+        <p th:text="#{how.languages.text}"></p>
+        <h2 th:text="#{how.free.title}">Free to use</h2>
+        <p th:text="#{how.free.text}"></p>
+        <p style="margin-top:20px"><a th:href="${meta.href('TEMPLATES')}" th:text="#{home.templates.all}">All templates</a>
+            · <a th:href="${meta.href('FAQ')}" th:text="#{home.faq.all}">All questions</a></p>
+    </div>
+</main>
+
+<section class="cta-band">
+    <div class="wrap">
+        <h2 th:text="#{home.cta.title}">Your turn</h2>
+        <form th:replace="~{site/fragments :: make(null, #{make.label}, 'topic-bottom')}"></form>
+    </div>
+</section>
+<footer th:replace="~{site/fragments :: footer}"></footer>
+</body>
+</html>

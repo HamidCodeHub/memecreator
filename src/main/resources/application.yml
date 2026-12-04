@@ -11,6 +11,25 @@ server:
 spring:
   application:
     name: memecreator
+  # Public website texts: src/main/resources/messages.properties (English) and messages_it.properties. The language
+  # comes from the page address (/it/... is Italian), never from the computer's own language.
+  messages:
+    basename: messages
+    fallback-to-system-locale: false
+  # Stylesheets, fonts and images of the public website (src/main/resources/static): browsers and Cloudflare keep
+  # them a week
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          max-age: 7d
+          cache-public: true
+      # site.css and site.js get a content hash in their name (/site/site-<hash>.css), so a change is seen at once
+      chain:
+        strategy:
+          content:
+            enabled: true
+            paths: /site/**
   servlet:
     multipart:
       max-file-size: 10MB          # photo uploads (POST /api/memes/from-image)
@@ -96,8 +115,16 @@ meme:
     free-prompts-per-day: 10
     premium-prompts-per-day: 0
     open-dev-apis: false
-    after-login-url: /
-  # Email + password accounts: links in emails point to public-url.
+    after-login-url: /app/          # the web app (the public website has the root)
+    # Web meme sets are made in the background (MemeSetRequests): the page gets an id at once, shows the progress and
+    # asks for the set with it; one set at a time per account. Each request is a row in meme_job with its timings.
+    jobs:
+      workers: 3                    # sets made at the same time; keep low on free AI plans (tokens per minute)
+      queue-capacity: 20            # sets waiting for a worker; beyond that people get 503 BUSY
+      keep-for: 24h                 # meme_job rows (results, errors, timings) are deleted this long after the end
+      max-wait: 3m                  # a page that doesn't ask for the background mode waits this long for its set
+  # Email + password accounts: links in emails point to public-url (+ /app/). The public website also uses it for
+  # its canonical addresses, hreflang links and the sitemap.
   accounts:
     public-url: ${MEME_PUBLIC_URL:http://localhost:5173}   # online: https://memesforlaughs.com
     mail-from: ${MEME_MAIL_FROM:Memes for Laughs <no-reply@localhost>}
@@ -108,6 +135,16 @@ meme:
     # and in the pages: everyone is asked to accept the new version before making memes again.
     terms-version: "2026-11-22"
     unconfirmed-ttl: 7d             # email + password sign-ups never confirmed are deleted after this
+  # Public website (README "Public website"): example memes made at /admin/site are kept in examples-dir.
+  site:
+    examples-dir: E:/Work/memecreator/site-examples
+    home-templates: 10              # templates on the home page
+    gallery-page-size: 24
+    page-cache: 600                 # seconds the public pages may be cached (Cloudflare, browsers)
+    social:                         # footer links (the app's are in memecreator-fe src/site.ts)
+      facebook: https://www.facebook.com/share/1FJS8v8pLp/
+      x: https://x.com/memes4laughs_en
+      instagram: https://www.instagram.com/memesforlaughs.en/
   # The site name in a corner of every generated meme (never on uploaded photos). Set enabled: false to turn it off.
   watermark:
     enabled: true

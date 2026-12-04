@@ -1,6 +1,7 @@
 package com.memecreator.web;
 
 import com.memecreator.account.ApiProperties;
+import com.memecreator.account.MemeJobRepository;
 import com.memecreator.account.MemeSetRepository;
 import com.memecreator.account.PromptQuota;
 
@@ -62,6 +63,11 @@ class AuthControllerTest {
 
     @MockBean
     MemeSetRepository memeSets;
+
+
+    @MockBean
+
+    MemeJobRepository memeJobs;
 
     @MockBean
     AccountService accounts;

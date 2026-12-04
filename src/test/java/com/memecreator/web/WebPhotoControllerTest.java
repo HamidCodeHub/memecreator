@@ -1,6 +1,7 @@
 package com.memecreator.web;
 
 import com.memecreator.account.ApiProperties;
+import com.memecreator.account.MemeJobRepository;
 import com.memecreator.account.MemeSetRepository;
 import com.memecreator.account.PromptQuota;
 
@@ -64,6 +65,11 @@ class WebPhotoControllerTest {
 
     @MockBean
     MemeSetRepository memeSets;
+
+
+    @MockBean
+
+    MemeJobRepository memeJobs;
 
     @MockBean
     PhotoMemeService photoMemes;

@@ -13,7 +13,7 @@ fi
 echo "== Folders"
 sudo mkdir -p /srv/memesforlaughs /data/postgres \
   /data/memecreator/templates /data/memecreator/meme-storage /data/memecreator/output \
-  /data/memecreator/private /data/memecreator/db
+  /data/memecreator/private /data/memecreator/db /data/memecreator/site-examples
 sudo chown "$USER":"$USER" /srv/memesforlaughs
 sudo chown -R 10001:10001 /data/memecreator      # the "meme" user inside the memecreator container
 

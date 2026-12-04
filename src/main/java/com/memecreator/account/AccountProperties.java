@@ -11,7 +11,8 @@ import java.time.Duration;
 /**
  * Email + password accounts.
  *
- * @param publicUrl       where the web app runs; email links point here ({@code <publicUrl>/?verify=...})
+ * @param publicUrl       the site's address; email links point to the web app there ({@code <publicUrl>/app/?verify=...}),
+ *                        the public pages use it for canonical addresses and the sitemap
  * @param mailFrom        sender of confirmation and reset emails
  * @param verifyLinkTtl   how long a confirmation link works
  * @param resetLinkTtl    how long a password-reset link works

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<!-- /admin/site: admins only (SecurityConfig). English only; forms carry the CSRF token (th:action). -->
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Site admin · Memes for Laughs</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="stylesheet" th:href="@{/site/site.css}">
+</head>
+<body class="admin">
+<main class="wrap" style="padding-top:24px;padding-bottom:40px">
+    <h1>Public site admin</h1>
+    <p class="muted">Approve gallery memes, make example memes for the public pages and write template page texts.
+        <a href="/">Open the site</a> · <a href="/app/">Open the app</a></p>
+
+    <p class="notice" th:if="${done}" th:text="${done}" role="status"></p>
+    <p class="notice notice-error" th:if="${error}" th:text="${error}" role="alert"></p>
+
+    <section id="gallery">
+        <h2>Gallery: waiting for approval (<span th:text="${#lists.size(pending)}">0</span>)</h2>
+        <p class="muted small">Memes whose owner asked to show them in the public gallery. Only approved ones appear
+            there (and in the sitemap). Refusing keeps them as private share links.</p>
+        <p class="empty" th:if="${#lists.isEmpty(pending)}">Nothing waiting.</p>
+        <table th:unless="${#lists.isEmpty(pending)}">
+            <tr th:each="g : ${pending}">
+                <td><a th:href="${g.imageUrl()}" target="_blank"><img th:src="${g.imageUrl()}" alt=""></a></td>
+                <td><strong th:text="${g.template()}">Template</strong><br><span th:text="${g.text()}"></span></td>
+                <td style="white-space:nowrap">
+                    <form class="inline" method="post" th:action="@{/admin/site/gallery/{t}/approve(t=${g.token()})}">
+                        <button type="submit">Approve</button>
+                    </form>
+                    <form class="inline" method="post" th:action="@{/admin/site/gallery/{t}/reject(t=${g.token()})}">
+                        <button type="submit">Refuse</button>
+                    </form>
+                </td>
+            </tr>
+        </table>
+    </section>
+
+    <section id="examples">
+        <h2>Example memes</h2>
+        <p class="muted small">Made with the normal meme generator (one AI call per batch) and kept apart from users'
+            memes. Nothing is public until you publish it. With a <em>demo button</em> name they appear on the home
+            page under that button (use the same name for 3-6 memes); otherwise as examples on the home page and on
+            their template's page.</p>
+        <form class="grid-form card" method="post" th:action="@{/admin/site/examples}">
+            <label>Topic <input name="topic" required maxlength="300" placeholder="Monday morning"></label>
+            <label>Template (optional: the AI picks when empty)
+                <input name="template" list="template-ids" placeholder="template id, e.g. 181913649"></label>
+            <label>Demo button on the home page (optional) <input name="demoTopic" maxlength="100"
+                                                                   placeholder="Monday morning"></label>
+            <label>Language <select name="lang">
+                <option value="en">English pages</option>
+                <option value="it">Italian pages</option>
+            </select></label>
+            <label>How many <input name="count" type="number" min="1" max="6" value="3"></label>
+            <button type="submit">Make example memes</button>
+        </form>
+        <datalist id="template-ids">
+            <option th:each="t : ${templates}" th:value="${t.id()}" th:text="${t.name()}"></option>
+        </datalist>
+        <table style="margin-top:16px" th:unless="${#lists.isEmpty(examples)}">
+            <tr th:each="e : ${examples}">
+                <td><img th:src="@{/admin/site/examples/{id}.jpg(id=${e.id})}" alt=""></td>
+                <td>
+                    <strong th:text="${e.template}">Template</strong> · <span th:text="${e.lang}">en</span>
+                    <span th:if="${e.demoTopic}"> · demo: <em th:text="${e.demoTopic}"></em></span><br>
+                    <span class="muted" th:text="${e.topic}"></span><br>
+                    <span th:text="${e.published} ? 'Published' : 'Not published'"></span>
+                </td>
+                <td style="white-space:nowrap">
+                    <form class="inline" method="post" th:action="@{/admin/site/examples/{id}/publish(id=${e.id})}">
+                        <input type="hidden" name="value" th:value="${!e.published}">
+                        <button type="submit" th:text="${e.published} ? 'Unpublish' : 'Publish'">Publish</button>
+                    </form>
+                    <form class="inline" method="post" th:action="@{/admin/site/examples/{id}/delete(id=${e.id})}">
+                        <button type="submit">Delete</button>
+                    </form>
+                </td>
+            </tr>
+        </table>
+    </section>
+
+    <section id="texts">
+        <h2>Template page texts</h2>
+        <p class="muted small">Optional. Without texts, English pages use the template's usage from
+            template-layouts.yml; Italian pages show only the generic intro. A hand-written description and intro
+            help a page rank.</p>
+        <form class="grid-form card" method="get" th:action="@{/admin/site}" action="/admin/site">
+            <label>Template <input name="edit" list="template-ids" required th:value="${editTemplate?.id()}"></label>
+            <label>Language <select name="lang">
+                <option value="en" th:selected="${editLang == 'en'}">English</option>
+                <option value="it" th:selected="${editLang == 'it'}">Italian</option>
+            </select></label>
+            <button type="submit">Edit texts</button>
+        </form>
+        <form th:if="${editTemplate}" class="grid-form card" style="margin-top:12px" method="post"
+              th:action="@{/admin/site/template-pages}">
+            <p><strong th:text="${editTemplate.name()}">Template</strong> (<span th:text="${editLang}">en</span>) ·
+                <a th:href="${editLang == 'it' ? '/it/template-meme/' : '/meme-templates/'} + ${editTemplate.slug()}"
+                   target="_blank">open the page</a></p>
+            <input type="hidden" name="templateId" th:value="${editTemplate.id()}">
+            <input type="hidden" name="lang" th:value="${editLang}">
+            <label>Title (heading and browser tab; empty = "<span th:text="${editTemplate.name()}"></span> meme
+                template") <input name="title" maxlength="120" th:value="${editPage.title}"></label>
+            <label>Description (search results, ~150 characters) <textarea name="description" rows="3" maxlength="300"
+                                                                       th:text="${editPage.description}"></textarea></label>
+            <label>How people use it <textarea name="intro" rows="5" maxlength="2000"
+                                               th:text="${editPage.intro}"></textarea></label>
+            <button type="submit">Save</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

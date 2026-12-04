@@ -4,7 +4,7 @@ One Oracle Cloud Always Free Arm server (VM.Standard.A1.Flex, 2 OCPU / 12 GB, Ub
 with Docker Compose. Cloudflare sits in front: DNS, HTTPS and a Cloudflare Tunnel, so the server opens no ports.
 
 ```
-browser ─► Cloudflare ─► tunnel ─► cloudflared ─► web (Caddy: React app, /api /oauth2 /login /generated /s/)
+browser ─► Cloudflare ─► tunnel ─► cloudflared ─► web (Caddy: React app at /app/, legal pages; the rest ─► memecreator)
                                                         └─► memecreator :8081 ─► aiproxy :8080 ─► Gemini / Groq
                                                                                       └─► postgres
 ```
@@ -15,6 +15,7 @@ browser ─► Cloudflare ─► tunnel ─► cloudflared ─► web (Caddy: Re
 | `/data/memecreator/templates` | hand-picked templates (`E:\photos\meme`) |
 | `/data/memecreator/meme-storage` | harvested templates (`E:\photos\meme-storage`); the daily harvest refills it |
 | `/data/memecreator/{output,private,db}` | memes, private photos + API key hashes, H2 accounts database |
+| `/data/memecreator/site-examples` | example memes for the public pages (made at `/admin/site`) |
 | `/data/postgres` | aiproxy's database |
 
 ## First time

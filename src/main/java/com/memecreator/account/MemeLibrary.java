@@ -95,6 +95,22 @@ public class MemeLibrary {
                         caption(texts), clock.instant())));
     }
 
+    /**
+     * The owner's choice to show one of their shared memes in the public gallery (or take it out). It appears there
+     * only after an admin approves it; taking it out works at once.
+     */
+    @Transactional
+    public SharedMeme setInGallery(long accountId, String token, boolean inGallery) {
+        SharedMeme s = shares.findById(token == null ? "" : token)
+                .filter(share -> share.getAccountId() == accountId)
+                .orElseThrow(MemeNotFoundException::new);
+        if (s.isInGallery() != inGallery) {
+            s.setInGallery(inGallery);
+            s = shares.save(s);
+        }
+        return s;
+    }
+
     /** A shared meme whose image still exists. */
     @Transactional(readOnly = true)
     public Optional<SharedMeme> findShare(String token) {

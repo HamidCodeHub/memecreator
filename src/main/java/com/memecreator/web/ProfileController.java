@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -102,8 +103,29 @@ public class ProfileController {
     /**
      * @param pageUrl  public page with the meme (and preview tags for Facebook, X, WhatsApp...)
      * @param imageUrl the image alone, public
+     * @param inGallery the owner asked to show it in the public gallery
+     * @param approved  an admin approved it: it is in the gallery now
      */
-    public record ShareView(String token, String pageUrl, String imageUrl) {
+    public record ShareView(String token, String pageUrl, String imageUrl, boolean inGallery, boolean approved) {
+    }
+
+    private ShareView view(SharedMeme s) {
+        String base = SharePageController.base(accountProps.publicUrl());
+        return new ShareView(s.getToken(), base + "/s/" + s.getToken(), base + "/s/" + s.getToken() + ".jpg",
+                s.isInGallery(), s.isInPublicGallery());
+    }
+
+    public record GalleryRequest(boolean inGallery) {
+    }
+
+    @Operation(summary = "Show one of my shared memes in the public gallery, or take it out",
+            description = "It appears in the gallery (memesforlaughs.com/gallery) once an admin approves it. "
+                    + "Taking it out works at once. 404 when the share link isn't one of mine.")
+    @PutMapping("/shares/{token}/gallery")
+    public ShareView setInGallery(@PathVariable String token, @RequestBody GalleryRequest r, Authentication auth) {
+        long id = accountId(auth);
+        accounts.requireCurrentTerms(id);
+        return view(library.setInGallery(id, token, r.inGallery()));
     }
 
     @Operation(summary = "Get a public link to one of my memes",
@@ -112,9 +134,7 @@ public class ProfileController {
     public ShareView share(@Valid @RequestBody MemeInput in, Authentication auth) {
         long id = accountId(auth);
         accounts.requireCurrentTerms(id);
-        SharedMeme s = library.share(id, in.url(), in.template(), in.texts());
-        String base = SharePageController.base(accountProps.publicUrl());
-        return new ShareView(s.getToken(), base + "/s/" + s.getToken(), base + "/s/" + s.getToken() + ".jpg");
+        return view(library.share(id, in.url(), in.template(), in.texts()));
     }
 
     // ---- personal API keys ------------------------------------------------------------------------------------

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 
@@ -27,7 +28,8 @@ class PromptQuotaTest {
     @BeforeEach
     void setUp() {
         sets = mock(MemeSetRepository.class);
-        quota = new PromptQuota(sets, new WebProperties(6, 20, 10, 0, false, "/"), ROME, CLOCK);
+        quota = new PromptQuota(sets, new WebProperties(6, 20, 10, 0, false, "/",
+                new WebProperties.Jobs(3, 20, Duration.ofHours(24), Duration.ofMinutes(3))), ROME, CLOCK);
     }
 
     void madeToday(long n) {

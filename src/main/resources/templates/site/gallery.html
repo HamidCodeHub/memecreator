@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${meta.lang().code()}" lang="en">
+<head th:replace="~{site/fragments :: head}"></head>
+<body>
+<header th:replace="~{site/fragments :: header}"></header>
+
+<main id="main" class="wrap">
+    <div class="page-head">
+        <h1 th:text="#{gallery.heading}">Meme gallery</h1>
+        <p th:text="#{gallery.lead}">Memes people made here.</p>
+    </div>
+    <p class="empty card" th:if="${#lists.isEmpty(items)}" th:text="#{gallery.empty}">No memes yet.</p>
+    <div class="memes">
+        <a th:each="g : ${items}" th:href="${meta.href('GALLERY', g.token())}">
+            <figure>
+                <img th:src="${g.imageUrl()}" th:alt="${g.alt()}" loading="lazy" alt="">
+                <figcaption th:text="${g.template()}">Drake Hotline Bling</figcaption>
+            </figure>
+        </a>
+    </div>
+    <nav class="pager" th:if="${pageNumber > 1 or hasNext}">
+        <a th:if="${pageNumber > 1}"
+           th:href="${pageNumber == 2} ? ${meta.href('GALLERY')} : ${meta.href('GALLERY') + '?page=' + (pageNumber - 1)}"
+           rel="prev" th:text="'← ' + #{gallery.newer}">Newer</a>
+        <span th:unless="${pageNumber > 1}"></span>
+        <a th:if="${hasNext}" th:href="${meta.href('GALLERY') + '?page=' + (pageNumber + 1)}" rel="next"
+           th:text="#{gallery.older} + ' →'">Older</a>
+    </nav>
+</main>
+
+<footer th:replace="~{site/fragments :: footer}"></footer>
+</body>
+</html>
