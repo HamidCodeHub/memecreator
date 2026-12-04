@@ -81,11 +81,25 @@
   })
   syncTheme()
 
-  // Language: the same page in the other language (the web app follows: its links carry lang=)
+  // Language: the same page in the other language (the web app follows: its links carry lang=). The choice is
+  // remembered like the web app's (localStorage "lang"), so the home page stops following the browser's language.
+  function rememberLang(lang) {
+    try {
+      localStorage.setItem('lang', lang)
+    } catch (e) {}
+  }
   document.querySelectorAll('[data-lang-switch]').forEach(function (select) {
     var current = select.value
     select.addEventListener('change', function () {
-      if (select.value !== current) location.href = select.getAttribute('data-other')
+      if (select.value !== current) {
+        rememberLang(select.value)
+        location.href = select.getAttribute('data-other')
+      }
+    })
+  })
+  document.querySelectorAll('.segmented a[hreflang]').forEach(function (link) {
+    link.addEventListener('click', function () {
+      rememberLang(link.getAttribute('hreflang'))
     })
   })
 

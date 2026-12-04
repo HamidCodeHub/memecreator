@@ -76,6 +76,20 @@ class PublicSiteControllerTest {
     }
 
     @Test
+    void onlyTheEnglishHomeSendsItalianVisitorsToIt() throws Exception {
+        // Done in the browser (saved choice or browser languages), so the page itself stays the same for everyone
+        mvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("location.replace('/it/'")));
+        mvc.perform(get("/it/"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("location.replace('/it/'"))));
+        mvc.perform(get("/meme-templates"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("location.replace('/it/'"))));
+    }
+
+    @Test
     void homeIsPublicCacheableAndSetsNoCookie() throws Exception {
         mvc.perform(get("/"))
                 .andExpect(status().isOk())
