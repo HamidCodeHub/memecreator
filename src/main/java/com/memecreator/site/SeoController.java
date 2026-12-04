@@ -14,7 +14,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
-/** /sitemap.xml and /robots.txt for search engines. */
+/** /sitemap.xml and /robots.txt for search engines, /ads.txt for advertisers. */
 @Hidden
 @RestController
 public class SeoController {
@@ -25,11 +25,27 @@ public class SeoController {
     private final PublicTemplates templates;
     private final Gallery gallery;
     private final AccountProperties accounts;
+    private final SiteProperties site;
 
-    public SeoController(PublicTemplates templates, Gallery gallery, AccountProperties accounts) {
+    public SeoController(PublicTemplates templates, Gallery gallery, AccountProperties accounts, SiteProperties site) {
         this.templates = templates;
         this.gallery = gallery;
         this.accounts = accounts;
+        this.site = site;
+    }
+
+    /**
+     * Who may sell ads on this site (IAB ads.txt): Google AdSense, with our publisher ID. 404 while AdSense is not
+     * set up. f08c47fec0942fa0 is Google's own ID in the IAB list, the same for every AdSense site.
+     */
+    @GetMapping(value = "/ads.txt", produces = MediaType.TEXT_PLAIN_VALUE)
+    public ResponseEntity<String> adsTxt() {
+        SiteProperties.Ads ads = site.ads();
+        if (ads == null || !ads.enabled()) {
+            return ResponseEntity.notFound().build();
+        }
+        String body = "google.com, " + ads.publisherId() + ", DIRECT, f08c47fec0942fa0\n";
+        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofHours(6)).cachePublic()).body(body);
     }
 
     @GetMapping(value = "/robots.txt", produces = MediaType.TEXT_PLAIN_VALUE)

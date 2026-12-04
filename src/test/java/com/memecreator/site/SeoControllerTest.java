@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -22,7 +23,13 @@ class SeoControllerTest {
     final Gallery gallery = mock(Gallery.class);
     final AccountProperties accounts = new AccountProperties("https://memesforlaughs.com/", "x <x@x>",
             Duration.ofHours(24), Duration.ofHours(1), 10, "2026-11-22", Duration.ofDays(7));
-    final SeoController seo = new SeoController(templates, gallery, accounts);
+    final SeoController seo = new SeoController(templates, gallery, accounts, site(""));
+
+    static SiteProperties site(String adsClient) {
+        return new SiteProperties("site-examples", 10, 24, 600,
+                new SiteProperties.Social("https://facebook.com/x", "https://x.com/x", "https://instagram.com/x"),
+                new SiteProperties.Ads(adsClient));
+    }
 
     @Test
     void sitemapListsEveryPageInBothLanguages() {
@@ -48,5 +55,16 @@ class SeoControllerTest {
         assertTrue(robots.contains("Disallow: /app/"));
         assertTrue(robots.contains("Disallow: /api/"));
         assertTrue(robots.contains("Sitemap: https://memesforlaughs.com/sitemap.xml"));
+    }
+
+    @Test
+    void adsTxtNamesOurAdSensePublisher() {
+        SeoController withAds = new SeoController(templates, gallery, accounts, site("ca-pub-1234567890123456"));
+        assertEquals("google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0\n", withAds.adsTxt().getBody());
+    }
+
+    @Test
+    void noAdsTxtWithoutAdSense() {
+        assertEquals(404, seo.adsTxt().getStatusCode().value());
     }
 }

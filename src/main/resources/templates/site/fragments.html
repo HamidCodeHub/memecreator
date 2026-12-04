@@ -37,6 +37,13 @@
     </script>
     <script th:if="${meta.jsonLd()}" type="application/ld+json" th:utext="${meta.jsonLd()}"></script>
     <script th:src="@{/site/site.js}" defer></script>
+    <!-- Google AdSense (meme.site.ads.client). Auto ads: AdSense places the ads; Google's own consent message
+         (AdSense → Privacy & messaging) asks visitors in the EEA, UK and Switzerland before personalised ads. -->
+    <th:block th:if="${ads != null and ads.enabled()}">
+        <meta name="google-adsense-account" th:content="${ads.client()}">
+        <script async crossorigin="anonymous"
+                th:src="|https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ads.client()}|"></script>
+    </th:block>
 </head>
 
 <body>

@@ -565,6 +565,21 @@ generator in. Nothing on the public side calls the AI.
   `https://memesforlaughs.com/sitemap.xml`. Wait until it runs on the server (not the laptop tunnel): pages that
   are often unreachable rank worse.
 
+### Google AdSense
+
+Ads are on the public pages only, never in the app (`/app/`). Off until `meme.site.ads.client` is set.
+
+1. Set `MEME_ADSENSE_CLIENT=ca-pub-...` (AdSense → Account → Account information) in `deploy/memecreator.env` and
+   restart memecreator. Every public page then carries the AdSense script and the `google-adsense-account` meta tag,
+   and `/ads.txt` answers `google.com, pub-..., DIRECT, f08c47fec0942fa0` (404 while unset).
+2. In AdSense: Sites → add `memesforlaughs.com`, verify with the code snippet (already on the pages) and request
+   review. Approval takes from a few days to a few weeks.
+3. In AdSense → Privacy & messaging → European regulations: create and publish the consent message (Google's own,
+   certified consent tool; required for visitors from the EEA, the UK and Switzerland). No code: it comes with the
+   AdSense script.
+4. After approval: Ads → By site → turn on Auto ads (AdSense chooses the places; exclude areas there if an ad gets
+   in the way). The privacy policy (`memecreator-fe/public/privacy.html`) already describes the ads and their cookies.
+
 ## Security
 
 Two ways in, to the same endpoints:

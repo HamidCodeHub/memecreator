@@ -146,6 +146,10 @@ meme:
       facebook: https://www.facebook.com/share/1FJS8v8pLp/
       x: https://x.com/memes4laughs_en
       instagram: https://www.instagram.com/memesforlaughs.en/
+    # Google AdSense on the public pages (never in the app). Empty: no ad script and no /ads.txt. On the server set
+    # MEME_ADSENSE_CLIENT=ca-pub-... in deploy/memecreator.env (AdSense → Account → Account information).
+    ads:
+      client: ${MEME_ADSENSE_CLIENT:}
   # The site name in a corner of every generated meme (never on uploaded photos). Set enabled: false to turn it off.
   watermark:
     enabled: true

@@ -19,7 +19,7 @@ public final class PublicSite {
             "/how-it-works", "/faq", "/about",
             "/gallery", "/gallery/**",
             "/img/**", "/site/**", "/favicon.svg",
-            "/sitemap.xml", "/robots.txt",
+            "/sitemap.xml", "/robots.txt", "/ads.txt",
             // old addresses of the app's pages: redirects
             "/profile", "/premium", "/contact", "/templates");
 

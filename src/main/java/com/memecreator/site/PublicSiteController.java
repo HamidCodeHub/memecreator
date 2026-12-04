@@ -310,6 +310,7 @@ public class PublicSiteController {
         model.addAttribute("meta", new PageMeta(lang, page, title, description, canonical, absolute(enPath),
                 absolute(itPath), switchUrl, img, toJson(jsonLd), noindex));
         model.addAttribute("social", props.social());
+        model.addAttribute("ads", props.ads());
         response.setHeader("Cache-Control", "public, max-age=" + props.pageCache());
         return view;
     }
