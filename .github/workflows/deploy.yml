@@ -31,8 +31,23 @@ jobs:
             exit 1
           fi
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          # Accepts the key as the one-line form from "base64 -w0 ~/.ssh/github_deploy" or as the usual
+          # BEGIN/END block. Spaces and line breaks added by copying from a terminal are removed first.
+          flat=$(printf '%s' "$DEPLOY_SSH_KEY" | tr -d ' \t\r\n')
+          case "$flat" in
+            *-----BEGINOPENSSHPRIVATEKEY-----*)
+              body=${flat#*-----BEGINOPENSSHPRIVATEKEY-----}
+              body=${body%%-----ENDOPENSSHPRIVATEKEY-----*}
+              { echo "-----BEGIN OPENSSH PRIVATE KEY-----"; printf '%s' "$body" | fold -w 70; echo
+                echo "-----END OPENSSH PRIVATE KEY-----"; } > ~/.ssh/deploy_key ;;
+            *)
+              printf '%s' "$flat" | base64 -d > ~/.ssh/deploy_key 2>/dev/null || true ;;
+          esac
           chmod 600 ~/.ssh/deploy_key
+          if ! ssh-keygen -l -f ~/.ssh/deploy_key; then
+            echo "::error::DEPLOY_SSH_KEY is not a valid key: copy it again (see deploy/HOW-TO-DEPLOY.txt, section F)."
+            exit 1
+          fi
           # The server's own key, so we only ever talk to the real server
           echo "80.225.82.38 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICshRYnfriIe5FXS9S3LzS4sTG/i/MYfjWCIa3xAJGhc" \
             > ~/.ssh/known_hosts

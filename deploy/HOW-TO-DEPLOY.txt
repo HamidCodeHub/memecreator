@@ -133,8 +133,8 @@ Database backup (both apps):  docker exec memesforlaughs-postgres-1 pg_dumpall -
 
 GitHub Actions errors:
   "DEPLOY_SSH_KEY secret is missing"    -> add the secret (section F) in THAT repository.
-  "Permission denied (publickey)"       -> the secret is wrong or incomplete: copy it again, with the
-                                           BEGIN and END lines.
+  "is not a valid key" or
+  "Permission denied (publickey)"       -> the secret is wrong or incomplete: copy it again (section F).
   "Connection timed out"                -> the server is stopped or unreachable: Oracle console ->
                                            Compute -> Instances -> memesforlaughs must be "Running".
   "Another deployment is still running" -> wait, or run it again later.
@@ -147,16 +147,17 @@ F. ONE-TIME SETUP OF THE PIPELINE (ALREADY PREPARED ON THE SERVER)
 The server has a deploy key for GitHub. Its public half is in ~/.ssh/authorized_keys, limited to running
 deploy.sh and nothing else. GitHub needs the private half as a secret, in both repositories:
 
-1. Cloud Shell -> ssh -i ~/.ssh/id_rsa ubuntu@80.225.82.38, then show the private key:
+1. Cloud Shell -> ssh -i ~/.ssh/id_rsa ubuntu@80.225.82.38, then show the private key as ONE line
+   (copying the usual multi-line form from Cloud Shell damages it):
 
-     cat ~/.ssh/github_deploy
+     base64 -w0 ~/.ssh/github_deploy; echo
 
-   Select and copy everything, from "-----BEGIN OPENSSH PRIVATE KEY-----" to
-   "-----END OPENSSH PRIVATE KEY-----" included.
+   Select the whole long line it prints (it may wrap over several rows on screen) and copy it.
+   Nothing before "ubuntu@memesforlaughs" on the next prompt.
 
 2. https://github.com/HamidCodeHub/memecreator/settings/secrets/actions -> "New repository secret"
      Name:   DEPLOY_SSH_KEY
-     Secret: paste the key -> "Add secret"
+     Secret: paste the line -> "Add secret" (or, if it exists already: pencil icon -> "Update secret")
    Same again at https://github.com/HamidCodeHub/memecreator-fe/settings/secrets/actions
 
 3. Delete the private key from the server (GitHub has it now; the public half stays):
