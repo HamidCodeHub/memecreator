@@ -8,8 +8,12 @@ server:
         secure: true
 
 spring:
-  datasource:
-    url: jdbc:h2:file:/data/db/memecreator
+  datasource:                            # the "memecreator" database in the stack's PostgreSQL (db-init.sh)
+    url: jdbc:postgresql://postgres:5432/memecreator
+    username: memecreator
+    password: ${MEME_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 5
 
 springdoc:                               # no Swagger UI / API docs on the public site
   api-docs:
